@@ -1,7 +1,6 @@
 (function() {
   if (window.__b30Sniff) return;
 
-  // Map strictly by exact Tweet ID -> Set of verified playable MP4 URLs for THAT tweet ONLY!
   const tweetMp4Map = new Map();
 
   function isPlayableMp4(u) {
@@ -22,7 +21,7 @@
     return 100000;
   }
 
-  function dedupeTop3(urls) {
+  function rankHighMedLow3(urls) {
     const uniq = [];
     const seenBase = new Set();
     const sorted = [...urls].filter(isPlayableMp4).sort((a, b) => qualityScore(b) - qualityScore(a));
@@ -32,36 +31,27 @@
       if (!seenBase.has(base)) {
         seenBase.add(base);
         uniq.push(clean);
-        if (uniq.length >= 3) break;
       }
     }
-    return uniq;
+    if (uniq.length <= 3) return uniq;
+    // Strictly pick: Highest (index 0), Medium (middle), Lowest (last)
+    return [uniq[0], uniq[Math.floor(uniq.length / 2)], uniq[uniq.length - 1]];
   }
 
   function registerTweetMp4(tid, url) {
     if (!tid || !isPlayableMp4(url)) return;
     if (!tweetMp4Map.has(tid)) tweetMp4Map.set(tid, new Set());
     tweetMp4Map.get(tid).add(url.replace(/\\\//g, "/").trim());
-    if (tweetMp4Map.size > 120) {
-      const firstKey = tweetMp4Map.keys().next().value;
-      tweetMp4Map.delete(firstKey);
-    }
+    if (tweetMp4Map.size > 120) tweetMp4Map.delete(tweetMp4Map.keys().next().value);
   }
 
-  // Deep recursive JSON walker that maps each tweet's rest_id/id_str ONLY to its OWN video variants!
   function walkGraphqlForTweetMedia(node, currentTid) {
     if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      for (let i = 0; i < node.length; i++) walkGraphqlForTweetMedia(node[i], currentTid);
-      return;
-    }
+    if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) walkGraphqlForTweetMedia(node[i], currentTid); return; }
     const tid = (typeof node.rest_id === "string" && /^\d{15,22}$/.test(node.rest_id)) ? node.rest_id
       : ((typeof node.id_str === "string" && /^\d{15,22}$/.test(node.id_str) && (node.extended_entities || node.entities || node.full_text)) ? node.id_str : currentTid);
-
     if (node.video_info && Array.isArray(node.video_info.variants) && tid) {
-      for (const v of node.video_info.variants) {
-        if (v && v.url && isPlayableMp4(v.url)) registerTweetMp4(tid, v.url);
-      }
+      for (const v of node.video_info.variants) if (v && v.url && isPlayableMp4(v.url)) registerTweetMp4(tid, v.url);
     }
     for (const k in node) {
       if (k === "video_info") continue;
@@ -70,7 +60,6 @@
     }
   }
 
-  // Hook Fetch & XHR to populate exact tweet_id -> MP4 map (zero external APIs!)
   const _origFetch = window.fetch;
   window.fetch = function(u, o) {
     return _origFetch.call(this, u, o).then(r => {
@@ -87,19 +76,14 @@
   const _origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(m, u) {
     this.addEventListener("load", function() {
-      try {
-        if (typeof this.responseText === "string" && this.responseText.includes("video_info")) {
-          walkGraphqlForTweetMedia(JSON.parse(this.responseText), "");
-        }
-      } catch (e) {}
+      try { if (typeof this.responseText === "string" && this.responseText.includes("video_info")) walkGraphqlForTweetMedia(JSON.parse(this.responseText), ""); } catch (e) {}
     });
     return _origOpen.apply(this, arguments);
   };
 
   function getArticleTweetId(art) {
     if (art) {
-      const lnks = art.querySelectorAll('a[href*="/status/"]');
-      for (const a of lnks) {
+      for (const a of art.querySelectorAll('a[href*="/status/"]')) {
         const m = (a.getAttribute("href") || "").match(/\/status\/(\d{15,22})/);
         if (m && m[1]) return m[1];
       }
@@ -108,7 +92,6 @@
     return urlM ? urlM[1] : "";
   }
 
-  // Extract ONLY from the exact pressed <article> / <video> React Fiber (never touches other posts!)
   function extractExactFiberMp4(targetEl) {
     if (!targetEl) return [];
     const found = [];
@@ -119,35 +102,42 @@
           try {
             const raw = JSON.stringify(el[k]);
             if (raw && raw.includes("video.twimg.com")) {
-              const ms = raw.match(/https?:\/\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || [];
-              ms.forEach(u => { if (isPlayableMp4(u)) found.push(u); });
+              (raw.match(/https?:\/\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || []).forEach(u => { if (isPlayableMp4(u)) found.push(u); });
             }
           } catch (e) {}
         }
       }
-      if (found.length >= 6) break;
+      if (found.length >= 8) break;
     }
-    return dedupeTop3(found);
+    return rankHighMedLow3(found);
   }
 
   function getExactMp4ForTarget(art, vid) {
     const collected = [];
-    // 1. Direct <video> src if playable MP4 (works on Facebook, IG, TikTok, direct MP4 sites!)
     if (vid) {
       if (isPlayableMp4(vid.currentSrc)) collected.push(vid.currentSrc);
       if (isPlayableMp4(vid.src)) collected.push(vid.src);
       vid.querySelectorAll("source").forEach(s => { if (isPlayableMp4(s.src)) collected.push(s.src); });
     }
-    // 2. Exact Tweet ID from GraphQL Map (100% accurate to THIS tweet!)
     const tid = getArticleTweetId(art);
-    if (tid && tweetMp4Map.has(tid)) {
-      tweetMp4Map.get(tid).forEach(u => collected.push(u));
+    if (tid && tweetMp4Map.has(tid)) tweetMp4Map.get(tid).forEach(u => collected.push(u));
+    if (art && collected.length < 3) extractExactFiberMp4(art).forEach(u => collected.push(u));
+    return rankHighMedLow3(collected);
+  }
+
+  function buildImageQualityTiers(src) {
+    if (!src || !src.startsWith("http")) return [];
+    if (src.includes("pbs.twimg.com")) {
+      const base = src.replace(/name=[a-z0-9_]+/i, "name=orig");
+      const med = base.replace("name=orig", "name=large");
+      const low = base.replace("name=orig", "name=small");
+      return [
+        { lbl: "🔥 HIGH (Original HD)", url: base },
+        { lbl: "⚡ MEDIUM (Large)", url: med },
+        { lbl: "🪶 LOW (Fast Small)", url: low }
+      ];
     }
-    // 3. Exact React Fiber of THIS pressed article ONLY
-    if (art && collected.length < 3) {
-      extractExactFiberMp4(art).forEach(u => collected.push(u));
-    }
-    return dedupeTop3(collected); // STRICTLY MAX 3 LINKS!
+    return [{ lbl: "🔥 HIGH (Original)", url: src }];
   }
 
   function scanCurrentPostImages(art) {
@@ -161,7 +151,7 @@
         if (!imgs.includes(hd)) imgs.push(hd);
       }
     });
-    return imgs.slice(0, 3); // Max 3 clean HD images!
+    return imgs.slice(0, 3);
   }
 
   function renderMediaSheet(title, items) {
@@ -169,23 +159,24 @@
     if (old) old.remove();
     const menu = document.createElement("div");
     menu.id = "_b30_ctx";
-    menu.style.cssText = "position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147483647;width:300px;background:#111827;color:#F8FAFC;border:1.5px solid #38BDF8;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.95);font-family:system-ui,sans-serif;font-size:12px;";
+    menu.style.cssText = "position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:2147483647;width:302px;background:#0F172A;color:#F8FAFC;border:1.5px solid #38BDF8;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:12px;";
     menu.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#38BDF8;">${title}</b><span id="_b30_cx" style="color:#F43F5E;font-weight:900;cursor:pointer;padding:2px 6px;">✕</span></div><div id="_b30_cb"></div>`;
     document.body.appendChild(menu);
     document.getElementById("_b30_cx").onclick = () => menu.remove();
 
     const body = document.getElementById("_b30_cb");
-    const capped = items.slice(0, 3); // HARD CAP: MAX 3 LINKS!
+    const capped = items.slice(0, 3);
     if (!capped.length) {
-      body.innerHTML = "<div style='color:#FDA4AF;font-size:11.5px;line-height:1.4;'>এই পোস্টের ডাইরেক্ট MP4 এখনো লোড হয়নি।<br>👉 টিপস: ভিডিওটা ১ বার ট্যাপ করে প্লে করো, তারপর চাপ দিয়ে ধরো!</div>";
+      body.innerHTML = "<div style='color:#FDA4AF;font-size:11.5px;line-height:1.4;'>এই ভিডিওর ডাইরেক্ট MP4 এখনো লোড হয়নি।<br>👉 টিপস: ভিডিওটা ১ সেকেন্ড প্লে করে আবার ভিডিওর মাঝখানে চাপ দিয়ে ধরো!</div>";
       return;
     }
+    const tierNames = ["🔥 HIGH", "⚡ MEDIUM", "🪶 LOW"];
     capped.forEach((it, idx) => {
-      const resTag = (it.url.match(/\/(\d+x\d+)\//) || [])[1] || "HD";
+      const resTag = (it.url.match(/\/(\d+x\d+)\//) || [])[1] || "";
       const card = document.createElement("div");
-      card.style.cssText = "background:#1B2536;border:1px solid #2A374F;border-radius:10px;padding:8px;margin-bottom:7px;";
+      card.style.cssText = "background:#1E293B;border:1px solid #334155;border-radius:10px;padding:8px;margin-bottom:7px;";
       const lbl = document.createElement("div");
-      lbl.textContent = `${it.lbl} [${resTag}]`;
+      lbl.textContent = (it.lbl || tierNames[idx]) + (resTag ? ` [${resTag}]` : "") + " • 🧼 Auto-Clean";
       lbl.style.cssText = "color:#E2E8F0;font-size:11px;font-weight:700;margin-bottom:6px;";
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:5px;";
@@ -198,7 +189,7 @@
       bCp.style.cssText = "flex:1;background:#F59E0B;color:#0B0F17;border:0;border-radius:7px;padding:6px;font-weight:800;font-size:10.5px;";
       bCp.onclick = () => { if (window.BrsrBridge) window.BrsrBridge.copyText(it.lbl, it.url); menu.remove(); };
       const bDl = document.createElement("button");
-      bDl.textContent = "📥 নামাও";
+      bDl.textContent = "📥 ক্লিন নামাও";
       bDl.style.cssText = "flex:1;background:#10B981;color:#0B0F17;border:0;border-radius:7px;padding:6px;font-weight:900;font-size:10.5px;";
       bDl.onclick = () => { if (window.BrsrBridge) window.BrsrBridge.downloadUrl(it.url); menu.remove(); };
       row.appendChild(bPl); row.appendChild(bCp); row.appendChild(bDl);
@@ -207,50 +198,51 @@
   }
 
   function openCurrentTweetMediaSheet() {
-    // Pick the exact tweet in viewport center or current status page!
     let targetArt = null;
     const urlTid = (location.href.match(/\/status\/(\d{15,22})/) || [])[1] || "";
     const arts = [...document.querySelectorAll("article")];
-    if (urlTid) {
-      targetArt = arts.find(a => getArticleTweetId(a) === urlTid) || arts[0] || null;
-    } else {
+    if (urlTid) targetArt = arts.find(a => getArticleTweetId(a) === urlTid) || arts[0] || null;
+    else {
       const cy = window.innerHeight / 2;
       targetArt = arts.find(a => { const r = a.getBoundingClientRect(); return r.top <= cy && r.bottom >= cy; }) || arts[0] || null;
     }
     const vid = targetArt ? targetArt.querySelector("video") : document.querySelector("video");
     const mp4s = getExactMp4ForTarget(targetArt, vid);
-    const items = mp4s.map((u, i) => ({ lbl: "🎬 Exact MP4 #" + (i + 1), url: u }));
+    const tierNames = ["🔥 HIGH MP4", "⚡ MEDIUM MP4", "🪶 LOW MP4"];
+    const items = mp4s.map((u, i) => ({ lbl: tierNames[i] || ("🎬 MP4 #" + (i + 1)), url: u }));
     if (!items.length) {
-      scanCurrentPostImages(targetArt).forEach((u, i) => items.push({ lbl: "🖼️ HD ছবি #" + (i + 1), url: u }));
+      const imgs = scanCurrentPostImages(targetArt);
+      if (imgs.length) buildImageQualityTiers(imgs[0]).forEach(x => items.push(x));
     }
-    renderMediaSheet("🎬 এক্সাক্ট মিডিয়া (সর্বোচ্চ ৩ লিংক)", items);
+    renderMediaSheet("🎬 এক্সাক্ট মিডিয়া (High → Med → Low)", items);
   }
 
-  // Long-Press Smart Media Grabber — STRICTLY THIS PRESSED VIDEO / IMAGE ONLY!
+  // FIXED v3.2: ONLY triggers if user directly long-presses an IMG or VIDEO player — NEVER blocks text selection/copying!
   document.addEventListener("contextmenu", (e) => {
     try {
       const t = e.target;
       if (!t || !window.BrsrBridge) return;
-      const img = t.tagName === "IMG" ? t : (t.closest ? t.closest("img") : null);
-      const vid = t.tagName === "VIDEO" ? t : (t.closest ? t.closest("video") : null);
-      const art = t.closest ? t.closest("article") : null;
-      if (!img && !vid && !art) return;
+      // If user is pressing on text, input, tweetText, span, or link -> DO NOT INTERCEPT! Let normal text copy work!
+      if (t.closest && t.closest('[data-testid="tweetText"], input, textarea, [role="textbox"], p, h1, h2, h3')) return;
+      const sel = window.getSelection ? String(window.getSelection()).trim() : "";
+      if (sel.length > 0) return;
 
+      const isDirectImg = t.tagName === "IMG";
+      const vidPlayer = (t.tagName === "VIDEO") ? t : (t.closest ? t.closest("[data-testid='videoPlayer'],[data-testid='videoComponent'],video") : null);
+      if (!isDirectImg && !vidPlayer) return;
+
+      const art = t.closest ? t.closest("article") : null;
       const items = [];
-      // If user pressed directly on a video or video container inside an article, prioritize EXACT video MP4s!
-      const isVidPress = !!vid || !!(t.closest && t.closest("[data-testid='videoPlayer'],[data-testid='videoComponent']"));
-      if (isVidPress || (art && art.querySelector("video"))) {
-        getExactMp4ForTarget(art, vid || (art ? art.querySelector("video") : null)).forEach((u, i) => {
-          items.push({ lbl: "🎬 Exact MP4 #" + (i + 1), url: u });
-        });
-      }
-      if (img && img.src && img.src.startsWith("http") && !img.src.includes("emoji") && items.length < 3) {
-        const hd = img.src.includes("pbs.twimg.com") ? img.src.replace(/name=[a-z0-9_]+/i, "name=orig") : img.src;
-        items.push({ lbl: "🖼️ ফুল HD ছবি", url: hd });
+      if (vidPlayer) {
+        const vid = vidPlayer.tagName === "VIDEO" ? vidPlayer : vidPlayer.querySelector("video");
+        const tierNames = ["🔥 HIGH MP4", "⚡ MEDIUM MP4", "🪶 LOW MP4"];
+        getExactMp4ForTarget(art, vid).forEach((u, i) => items.push({ lbl: tierNames[i] || ("🎬 MP4 #" + (i + 1)), url: u }));
+      } else if (isDirectImg && t.src && t.src.startsWith("http") && !t.src.includes("emoji")) {
+        buildImageQualityTiers(t.currentSrc || t.src).forEach(x => items.push(x));
       }
       if (!items.length) return;
       e.preventDefault();
-      renderMediaSheet("⚡ এক্সাক্ট মিডিয়া গ্র্যাবার (Max 3)", items);
+      renderMediaSheet("⚡ এক্সাক্ট মিডিয়া (High → Med → Low)", items);
     } catch (err) {}
   }, true);
 

@@ -80,12 +80,12 @@ public class ProfileStore {
             o.put("x_status", "NEW"); o.put("fp_preset", -1);
 
             if ("X_CARD".equals(presetKey)) {
-                o.put("name", "XCard-#" + serial);
+                o.put("name", "TWITTER " + serial + " (Card)");
                 o.put("folder", folder.isEmpty() ? "Twitter All Account" : folder);
                 o.put("tag", "CardPoster");
                 o.put("start_url", "https://ads.x.com/");
             } else if ("X_WARM".equals(presetKey)) {
-                o.put("name", "XWarm-#" + serial);
+                o.put("name", "TWITTER " + serial + " (Warm)");
                 o.put("folder", folder.isEmpty() ? "Twitter All Account" : folder);
                 o.put("tag", "Warmup");
                 o.put("start_url", "https://x.com/home");
@@ -105,7 +105,7 @@ public class ProfileStore {
                 o.put("tag", "FB");
                 o.put("start_url", "https://m.facebook.com/");
             } else {
-                o.put("name", (folder.toLowerCase().contains("face") ? "FB-" : "X-30-#") + serial);
+                o.put("name", (folder.toLowerCase().contains("face") ? "FACEBOOK " : "TWITTER ") + serial);
                 o.put("folder", folder.isEmpty() ? "Twitter All Account" : folder);
                 o.put("tag", "");
                 o.put("start_url", folder.toLowerCase().contains("face") ? "https://m.facebook.com/" : DevConfigStore.getDefaultStartUrl(c));
@@ -156,6 +156,7 @@ public class ProfileStore {
         if (a.length() == 0) {
             try {
                 a.put(new JSONObject().put("name", "🎬 X Video Card (V3 Spintax)").put("code", BUILTIN_X_VIDEO_CARD_JS));
+                a.put(new JSONObject().put("name", "🎯 X Ads Auto-Setup & 3-Post Warmup").put("code", "if(window.__b32AdsAuto)window.__b32AdsAuto.open();else alert('Ads Automator loading...');"));
                 a.put(new JSONObject().put("name", "🔑 1-Tap auth_token Login").put("code", "(()=>{let t=prompt('Paste auth_token:');if(!t)return;t=t.replace(/auth_token=/i,'').replace(/;/g,'').trim();document.cookie='auth_token='+t+'; domain=.x.com; path=/; max-age=31536000; Secure';location.href='https://x.com/home';})();"));
                 a.put(new JSONObject().put("name", "📜 Scroll Bottom Smooth").put("code", "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});"));
                 a.put(new JSONObject().put("name", "🔍 Card URI X-Ray").put("code", "(()=>{let m=(document.body.innerHTML.match(/card:\\/\\/\\d{15,22}/g)||[]);alert(m.length?[...new Set(m)].join('\\n'):'0 cards found');})();"));

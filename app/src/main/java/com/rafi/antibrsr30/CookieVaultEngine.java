@@ -1,6 +1,8 @@
 package com.rafi.antibrsr30;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import org.json.JSONArray;
@@ -11,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class CookieVaultEngine {
-    private static final String[] X_URLS = {"https://x.com/", "https://mobile.x.com/", "https://ads.x.com/", "https://twitter.com/"};
+    private static final String[] X_URLS = {"https://x.com", "https://mobile.x.com", "https://ads.x.com", "https://twitter.com"};
 
     private static File getVaultFile(Context ctx, String pid) {
         File dir = new File(ProfileStore.getInternalRoot(ctx), "cookie_vaults");
@@ -97,10 +99,7 @@ public class CookieVaultEngine {
     }
 
     public static void clearProfileVaultFile(Context ctx, String pid) {
-        try {
-            File vf = getVaultFile(ctx, pid);
-            if (vf.exists()) vf.delete();
-        } catch (Exception ignored) {}
+        try { File vf = getVaultFile(ctx, pid); if (vf.exists()) vf.delete(); } catch (Exception ignored) {}
     }
 
     public static void wipeGlobalWebViewState() {
@@ -113,15 +112,18 @@ public class CookieVaultEngine {
         } catch (Exception ignored) {}
     }
 
-    // FIXED: Strict Asynchronous Wipe -> Then Restore -> Then Callback! Zero Cross-Profile Login Leakage!
+    // FIXED v3.2: Async wipe -> Clean Max-Age import -> Flush -> 120ms Chromium commit delay -> Callback!
     public static void restoreProfileCookiesAsync(final Context ctx, final String pid, final String fallbackHeader, final Runnable onReady) {
         try {
             final CookieManager cm = CookieManager.getInstance();
             WebStorage.getInstance().deleteAllData();
-            cm.removeAllCookies(removed -> {
-                cm.removeSessionCookies(rem2 -> {
-                    cm.flush();
-                    String data = "";
+            cm.removeAllCookies(removed -> cm.removeSessionCookies(rem2 -> {
+                cm.flush();
+                String data = "";
+                if (fallbackHeader != null && !fallbackHeader.trim().isEmpty()) {
+                    data = fallbackHeader.trim();
+                }
+                if (data.isEmpty()) {
                     try {
                         File f = getVaultFile(ctx, pid);
                         if (f.exists()) {
@@ -130,16 +132,15 @@ public class CookieVaultEngine {
                             if (!savedHdr.isEmpty()) data = savedHdr;
                         }
                     } catch (Exception ignored) {}
-                    if (data.isEmpty() && fallbackHeader != null && !fallbackHeader.trim().isEmpty()) {
-                        data = fallbackHeader.trim();
-                    }
-                    if (!data.isEmpty()) {
-                        importCookiesToLiveManager(data);
-                    }
-                    cm.flush();
-                    if (onReady != null) onReady.run();
-                });
-            });
+                }
+                if (!data.isEmpty()) {
+                    importCookiesToLiveManager(data);
+                }
+                cm.flush();
+                if (onReady != null) {
+                    new Handler(Looper.getMainLooper()).postDelayed(onReady, 120);
+                }
+            }));
         } catch (Exception e) {
             if (onReady != null) onReady.run();
         }
@@ -186,11 +187,11 @@ public class CookieVaultEngine {
                         if (!k.isEmpty() && !v.isEmpty()) { setBoth(cm, k, v, dom, "auth_token".equals(k)); cnt++; }
                     }
                 }
-            } else if (!raw.contains("=") && raw.length() >= 28) {
-                setBoth(cm, "auth_token", raw.replace(";", "").trim(), ".x.com", true);
+            } else if (!raw.contains("=") && raw.length() >= 24) {
+                setBoth(cm, "auth_token", raw.replace(";", "").replace("\"", "").trim(), ".x.com", true);
                 cnt++;
             } else {
-                for (String part : raw.split(";")) {
+                for (String part : raw.split("[;\n]+")) {
                     String p = part.trim();
                     int eq = p.indexOf('=');
                     if (eq > 0) {
@@ -205,10 +206,13 @@ public class CookieVaultEngine {
     }
 
     private static void setBoth(CookieManager cm, String k, String v, String dom, boolean http) {
-        String d = (dom == null || dom.isEmpty()) ? ".x.com" : dom;
-        cm.setCookie("https://x.com/", k + "=" + v + "; Domain=" + d + "; Path=/; Secure" + (http ? "; HttpOnly" : "") + "; SameSite=None");
+        String cleanVal = v.replace(";", "").trim();
+        String baseAttr = "; Path=/; Max-Age=31536000; Secure" + (http ? "; HttpOnly" : "");
+        cm.setCookie("https://x.com", k + "=" + cleanVal + "; Domain=.x.com" + baseAttr);
+        cm.setCookie("https://mobile.x.com", k + "=" + cleanVal + "; Domain=.x.com" + baseAttr);
+        cm.setCookie("https://ads.x.com", k + "=" + cleanVal + "; Domain=.x.com" + baseAttr);
         if ("auth_token".equals(k) || "ct0".equals(k)) {
-            cm.setCookie("https://twitter.com/", k + "=" + v + "; Domain=.twitter.com; Path=/; Secure" + (http ? "; HttpOnly" : "") + "; SameSite=None");
+            cm.setCookie("https://twitter.com", k + "=" + cleanVal + "; Domain=.twitter.com" + baseAttr);
         }
     }
 }

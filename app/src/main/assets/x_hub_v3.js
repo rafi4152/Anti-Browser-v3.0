@@ -23,6 +23,27 @@
   document.addEventListener("blur", e => capInput(e.target), true);
   document.addEventListener("change", e => capInput(e.target), true);
 
+  // INSTANT SUSPENDED / LOCKED ACCOUNT DETECTOR (Never shows LIVE on a suspended auth_token!)
+  let _suspReported = false;
+  function checkSuspendedPage() {
+    if (_suspReported || !window.BrsrBridge || !/(^|\.)(x|twitter)\.com$/i.test(location.hostname)) return;
+    try {
+      const href = location.href.toLowerCase();
+      const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : "").slice(0, 1800).toLowerCase();
+      const isSusp = href.includes("/account/access")
+        || bodyTxt.includes("your account is suspended")
+        || bodyTxt.includes("account has been suspended")
+        || bodyTxt.includes("account is permanently in read-only mode")
+        || bodyTxt.includes("account has been locked");
+      if (isSusp) {
+        _suspReported = true;
+        if (window.BrsrBridge.onAccountSuspended) window.BrsrBridge.onAccountSuspended("SUSPENDED");
+      }
+    } catch (e) {}
+  }
+  setInterval(checkSuspendedPage, 2000);
+  setTimeout(checkSuspendedPage, 1200);
+
   // LIVE SPA URL BAR SYNC (Fixes X/Twitter URL never changing when clicking posts/profiles!)
   let _lastSentHref = "";
   function _syncHref() {

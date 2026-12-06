@@ -26,7 +26,7 @@ public class DevConfigStore {
     public static boolean isPauseOnChallenge(Context c) { return sp(c).getBoolean("auto_pause_challenge", true); }
     public static String getAutoSpeedMode(Context c) { return sp(c).getString("auto_speed_mode", "FAST"); }
     public static int getBatchChunkSize(Context c) { return sp(c).getInt("bulk_chunk_size", 50); }
-    public static boolean isFullStealthMask(Context c) { return sp(c).getBoolean("stealth_full_mask", true); }
+    public static boolean isFullStealthMask(Context c) { return sp(c).getBoolean("stealth_full_mask", false); }
 
     // Modern Material-3 / GoLogin-inspired layered palettes (zero ugly flat green wash!)
     public static String bgMain(Context c) {
@@ -144,7 +144,7 @@ public class DevConfigStore {
         if (j.has("auto_speed_mode")) e.putString("auto_speed_mode", j.optString("auto_speed_mode", "FAST"));
         if (j.has("bulk_chunk_size")) e.putInt("bulk_chunk_size", Math.max(10, Math.min(500, j.optInt("bulk_chunk_size", 50))));
         if (j.has("max_open_profiles")) e.putInt("max_open_profiles", Math.max(1, Math.min(20, j.optInt("max_open_profiles", 10))));
-        if (j.has("stealth_full_mask")) e.putBoolean("stealth_full_mask", j.optBoolean("stealth_full_mask", true));
+        if (j.has("stealth_full_mask")) e.putBoolean("stealth_full_mask", j.optBoolean("stealth_full_mask", false));
         if (j.has("stealth_webrtc_off")) e.putBoolean("stealth_webrtc_off", j.optBoolean("stealth_webrtc_off", true));
         if (j.has("stealth_canvas_mask")) e.putBoolean("stealth_canvas_mask", j.optBoolean("stealth_canvas_mask", true));
         if (j.has("stealth_webgl_mask")) e.putBoolean("stealth_webgl_mask", j.optBoolean("stealth_webgl_mask", true));
@@ -169,6 +169,6 @@ public class DevConfigStore {
          .putBoolean("dev_neon", true).putBoolean("dev_dance", true).putBoolean("ui_sound", true).putInt("dev_vib_ms", 16)
          .putBoolean("dev_show_hud", true).putBoolean("dev_show_sc", true).putBoolean("dev_auto_snap", true)
          .putBoolean("dev_safe_mode", false).putBoolean("full_cookies_mode", false)
-         .putBoolean("stealth_full_mask", true).putBoolean("global_adblock", false).apply();
+         .putBoolean("stealth_full_mask", false).putBoolean("global_adblock", false).apply();
     }
 }

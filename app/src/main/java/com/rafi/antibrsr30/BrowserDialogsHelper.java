@@ -191,6 +191,12 @@ public class BrowserDialogsHelper {
             cardBtn(act, "🔖 Bookmarklet", "#EC4899", "#9D174D", v -> { dlg.dismiss(); openBookmarklets(act); })
         ));
 
+        // 2.5 PINNED AT #4: 🎯 X Ads Auto-Setup & 🧰 Floating Mail/Shortener Popup
+        lay.addView(row2(act,
+            cardBtn(act, "🎯 X Ads Auto-Setup", "#F59E0B", "#B45309", v -> { dlg.dismiss(); act.launchAdsAutoSetup(); }),
+            cardBtn(act, "🧰 Mail/Short পপআপ", "#0EA5E9", "#0369A1", v -> { dlg.dismiss(); act.toggleFloatingToolsPopup(); })
+        ));
+
         // 3. COMPACT ZOOM BAR
         LinearLayout zBox = new LinearLayout(act);
         zBox.setOrientation(LinearLayout.VERTICAL);

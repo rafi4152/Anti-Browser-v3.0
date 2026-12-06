@@ -41,6 +41,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.webkit.ProxyConfig;
@@ -67,10 +68,9 @@ public class BrowserActivity extends Activity {
 
     private static final String[] AD_DOMAINS = {"doubleclick.net","googlesyndication.com","googleadservices.com","adnxs.com","taboola.com","outbrain.com","popads.net","exoclick.com"};
     private FrameLayout webContainer;
-    private LinearLayout tabStrip, shortcutStrip;
+    private LinearLayout tabStrip, shortcutStrip, floatingToolsPanel;
     private ProgressBar progressBar;
     private EditText etUrl;
-    private TextView tvProfTag;
     private SharedPreferences sp;
     private JSONObject profile;
     private String activeLoadedPid = "";
@@ -149,13 +149,26 @@ public class BrowserActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        safeSnapshotCurrent();
+        safeSnapshotAndTabs();
         loadProfileFromIntent(intent);
     }
 
-    private void safeSnapshotCurrent() {
-        if (sessionRestored && profile != null && !activeLoadedPid.isEmpty() && activeLoadedPid.equals(profile.optString("id")) && DevConfigStore.isAutoSnapshot(this)) {
-            CookieVaultEngine.snapshotProfileCookies(this, activeLoadedPid);
+    private void safeSnapshotAndTabs() {
+        if (sessionRestored && profile != null && !activeLoadedPid.isEmpty() && activeLoadedPid.equals(profile.optString("id"))) {
+            if (DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, activeLoadedPid);
+            try {
+                JSONArray saved = new JSONArray();
+                for (int i = 0; i < tabUrls.size(); i++) {
+                    String u = tabUrls.get(i);
+                    if (u != null && u.startsWith("http")) {
+                        saved.put(new JSONObject().put("title", tabTitles.get(i)).put("url", u));
+                    }
+                }
+                if (saved.length() > 0) {
+                    profile.put("saved_tabs", saved);
+                    ProfileStore.updateProfileFields(this, activeLoadedPid, new JSONObject().put("saved_tabs", saved));
+                }
+            } catch (Exception ignored) {}
         }
     }
 
@@ -172,7 +185,7 @@ public class BrowserActivity extends Activity {
             .setTitle("🔄 খোলা প্রোফাইল সুইচার (" + running.size() + "/" + ActiveSessionRegistry.getMaxOpenLimit(this) + ")")
             .setItems(labels, (d, w) -> {
                 JSONObject target = running.get(w);
-                safeSnapshotCurrent();
+                safeSnapshotAndTabs();
                 Intent fake = new Intent();
                 fake.putExtra("profile_json", target.toString());
                 loadProfileFromIntent(fake);
@@ -180,14 +193,13 @@ public class BrowserActivity extends Activity {
             .setNegativeButton("বন্ধ", null).show();
     }
 
-    // FIXED v3.1: STRICT ASYNC WIPE -> RESTORE -> LOAD! Completely prevents Profile #1 cookies from bleeding into Profile #2!
     private void loadProfileFromIntent(Intent intent) {
         sessionRestored = false;
         sniffedMp4.clear();
         try {
             currentProfileIdx = intent.getIntExtra("profile_idx", 0);
             String raw = intent.getStringExtra("profile_json");
-            profile = (raw != null && !raw.isEmpty()) ? new JSONObject(raw) : new JSONObject().put("id", "def").put("name", "X-30-#1");
+            profile = (raw != null && !raw.isEmpty()) ? new JSONObject(raw) : new JSONObject().put("id", "def").put("name", "TWITTER 1");
             desktopMode = profile.optBoolean("desktop", false);
             liveZoomPct = profile.has("zoom_pct") ? profile.optInt("zoom_pct", DevConfigStore.getDefaultZoomPct(this)) : DevConfigStore.getDefaultZoomPct(this);
         } catch (Exception e) { profile = new JSONObject(); }
@@ -196,10 +208,6 @@ public class BrowserActivity extends Activity {
         activeLoadedPid = targetPid;
         ActiveSessionRegistry.markOpened(this, profile);
         setTaskDescription(new ActivityManager.TaskDescription("⚡ " + profile.optString("name", "Profile") + " • 3.0"));
-        if (tvProfTag != null) {
-            String u = profile.optString("x_user", "");
-            tvProfTag.setText("⚡ " + profile.optString("name", "Profile") + (u.isEmpty() ? "" : (" • @" + u)));
-        }
 
         for (WebView w : tabs) {
             try { w.stopLoading(); w.clearCache(true); w.clearFormData(); w.destroy(); } catch (Exception ignored) {}
@@ -216,7 +224,19 @@ public class BrowserActivity extends Activity {
         CookieVaultEngine.restoreProfileCookiesAsync(this, targetPid, fallbackHeader, () -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || !targetPid.equals(activeLoadedPid)) return;
             sessionRestored = true;
-            createNewTab("Home", startUrl.isEmpty() ? "https://x.com/" : startUrl, true);
+            // Restore saved open tabs for this profile (Normal Browser Behavior!)
+            JSONArray saved = profile.optJSONArray("saved_tabs");
+            if (saved != null && saved.length() > 0) {
+                for (int i = 0; i < Math.min(saved.length(), 8); i++) {
+                    JSONObject t = saved.optJSONObject(i);
+                    if (t != null && t.optString("url").startsWith("http")) {
+                        createNewTab(t.optString("title", "Tab"), t.optString("url"), true);
+                    }
+                }
+            }
+            if (tabs.isEmpty()) {
+                createNewTab("Home", startUrl.isEmpty() ? "https://x.com/" : startUrl, true);
+            }
         }));
     }
 
@@ -279,9 +299,9 @@ public class BrowserActivity extends Activity {
         final String pid = profile != null ? profile.optString("id", "") : "";
         CookieVaultEngine.clearProfileVaultFile(this, pid);
         try {
-            JSONObject clr = new JSONObject().put("auth_token", "").put("cookies_header", "").put("cookies_json", "[]").put("x_user", "");
+            JSONObject clr = new JSONObject().put("auth_token", "").put("cookies_header", "").put("cookies_json", "[]").put("x_user", "").put("saved_tabs", new JSONArray());
             ProfileStore.updateProfileFields(this, pid, clr);
-            if (profile != null) { profile.put("auth_token", ""); profile.put("cookies_header", ""); profile.put("x_user", ""); }
+            if (profile != null) { profile.put("auth_token", ""); profile.put("cookies_header", ""); profile.put("x_user", ""); profile.put("saved_tabs", new JSONArray()); }
         } catch (Exception ignored) {}
         CookieVaultEngine.restoreProfileCookiesAsync(this, pid, "", () -> runOnUiThread(() -> {
             if (!tabs.isEmpty()) {
@@ -290,7 +310,7 @@ public class BrowserActivity extends Activity {
                 w.getSettings().setUserAgentString(FingerprintDatabase.pickRandomMobileUA(this));
                 w.loadUrl("https://x.com/");
             }
-            Toast.makeText(this, "🧹 এই প্রোফাইলের সব ডাটা ও কুকি ক্লিয়ার হয়েছে ✅", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "🧹 প্রোফাইলের সব ডাটা ও কুকি ক্লিয়ার হয়েছে ✅", Toast.LENGTH_SHORT).show();
         }));
     }
 
@@ -313,13 +333,24 @@ public class BrowserActivity extends Activity {
         Toast.makeText(this, BarakahHudEngine.awardAction(this, 25, "X Video Card Studio"), Toast.LENGTH_SHORT).show();
     }
 
+    public void launchAdsAutoSetup() {
+        if (tabs.isEmpty()) return;
+        String js = loadAssetJs("x_ads_automator_v3.js");
+        if (!js.isEmpty()) tabs.get(activeIdx).evaluateJavascript(js + ";if(window.__b32AdsAuto)window.__b32AdsAuto.open();", null);
+    }
+
+    public void toggleFloatingToolsPopup() {
+        if (floatingToolsPanel == null) return;
+        floatingToolsPanel.setVisibility(floatingToolsPanel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+    }
+
     public void turboNextProfile(boolean isBanComeback) {
         String pid = profile.optString("id");
         if (isBanComeback) {
             ProfileStore.updateProfileById(this, pid, "x_status", "SUSPENDED", "SUSPENDED");
             Toast.makeText(this, BarakahHudEngine.triggerBanComeback(this), Toast.LENGTH_LONG).show();
         } else {
-            safeSnapshotCurrent();
+            safeSnapshotAndTabs();
             Toast.makeText(this, BarakahHudEngine.awardAction(this, 40, "NEXT ID TURBO"), Toast.LENGTH_SHORT).show();
         }
         JSONArray all = ProfileStore.loadProfiles(this);
@@ -337,10 +368,121 @@ public class BrowserActivity extends Activity {
         if (u == null || u.isEmpty() || u.startsWith("javascript:") || u.equals("about:blank")) return;
         runOnUiThread(() -> {
             if (activeIdx >= 0 && activeIdx < tabUrls.size()) tabUrls.set(activeIdx, u);
-            if (etUrl != null && !etUrl.hasFocus()) {
-                etUrl.setText(u);
-            }
+            if (etUrl != null && !etUrl.hasFocus()) etUrl.setText(u);
         });
+    }
+
+    // 🧰 NATIVE PERSISTENT FLOATING POPUP (Survives ALL tab switches & page refreshes!)
+    private LinearLayout buildPersistentFloatingToolsPanel() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(btn3DBox("#111827", "#0B0F17", "#38BDF8", 14));
+        if (Build.VERSION.SDK_INT >= 21) panel.setElevation(dp(12));
+        panel.setPadding(dp(10), dp(8), dp(10), dp(10));
+        panel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(295), FrameLayout.LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        flp.topMargin = dp(8);
+        panel.setLayoutParams(flp);
+
+        LinearLayout hdr = new LinearLayout(this); hdr.setOrientation(LinearLayout.HORIZONTAL); hdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView tvH = new TextView(this); tvH.setText("🧰 ফ্লোটিং টুলবক্স (ট্যাব বদলালেও কাটবে না!)");
+        tvH.setTextColor(Color.parseColor("#38BDF8")); tvH.setTextSize(11f); tvH.setTypeface(null, Typeface.BOLD);
+        tvH.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button bX = new Button(this); bX.setText("✕"); bX.setTextColor(Color.WHITE); bX.setTextSize(11f); bX.setMinHeight(0); bX.setMinimumHeight(0);
+        bX.setPadding(dp(8), dp(3), dp(8), dp(3)); bX.setBackground(btn3DBox("#E11D48", "#9F1239", null, 8));
+        bX.setOnClickListener(v -> panel.setVisibility(View.GONE));
+        hdr.addView(tvH); hdr.addView(bX); panel.addView(hdr);
+
+        final LinearLayout tabMail = new LinearLayout(this); tabMail.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout tabShort = new LinearLayout(this); tabShort.setOrientation(LinearLayout.VERTICAL); tabShort.setVisibility(View.GONE);
+
+        LinearLayout tRow = new LinearLayout(this); tRow.setOrientation(LinearLayout.HORIZONTAL); tRow.setPadding(0, dp(6), 0, dp(6));
+        Button bT1 = new Button(this); bT1.setText("📧 মেইল + 📱 নাম্বার (১২+)"); bT1.setTextColor(Color.parseColor("#0B0F17")); bT1.setTextSize(10.5f); bT1.setAllCaps(false); bT1.setTypeface(null, Typeface.BOLD);
+        bT1.setMinHeight(0); bT1.setMinimumHeight(0); bT1.setPadding(dp(6), dp(6), dp(6), dp(6)); bT1.setBackground(btn3DBox("#10B981", "#059669", null, 8));
+        bT1.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button bT2 = new Button(this); bT2.setText("🔗 লিংক শর্টনার (৫-API)"); bT2.setTextColor(Color.WHITE); bT2.setTextSize(10.5f); bT2.setAllCaps(false); bT2.setTypeface(null, Typeface.BOLD);
+        bT2.setMinHeight(0); bT2.setMinimumHeight(0); bT2.setPadding(dp(6), dp(6), dp(6), dp(6)); bT2.setBackground(btn3DBox("#F59E0B", "#B45309", null, 8));
+        LinearLayout.LayoutParams t2lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f); t2lp.setMargins(dp(5), 0, 0, 0); bT2.setLayoutParams(t2lp);
+        bT1.setOnClickListener(v -> { tabMail.setVisibility(View.VISIBLE); tabShort.setVisibility(View.GONE); });
+        bT2.setOnClickListener(v -> { tabMail.setVisibility(View.GONE); tabShort.setVisibility(View.VISIBLE); });
+        tRow.addView(bT1); tRow.addView(bT2); panel.addView(tRow);
+
+        // TAB 1: Instant 1secmail API + 12 Temp Mail & Temp Number Providers!
+        final EditText etMail = new EditText(this); etMail.setHint("টেম্প মেইল এখানে আসবে..."); etMail.setTextColor(Color.parseColor("#10B981")); etMail.setHintTextColor(Color.parseColor("#64748B"));
+        etMail.setTextSize(11.5f); etMail.setSingleLine(true); etMail.setBackground(btn3DBox("#1E293B", "#0F172A", "#334155", 8)); etMail.setPadding(dp(8), dp(6), dp(8), dp(6));
+        final TextView tvOtp = new TextView(this); tvOtp.setText("১ ক্লিকে মেইল বানাও বা নিচের ১২টি সাইট ওপেন করো!"); tvOtp.setTextColor(Color.parseColor("#CBD5E1")); tvOtp.setTextSize(10f); tvOtp.setPadding(0, dp(4), 0, dp(5));
+
+        LinearLayout mBtns = new LinearLayout(this); mBtns.setOrientation(LinearLayout.HORIZONTAL); mBtns.setPadding(0, dp(5), 0, 0);
+        Button bGen = smallPopBtn("🎲 নতুন মেইল", "#10B981", v -> new Thread(() -> {
+            final String m = AllInOneTools.generateTempMail().optString("email", "");
+            runOnUiThread(() -> { etMail.setText(m); copyClip("Temp Mail", m); tvOtp.setText("✅ কপি হয়েছে! সাইনআপে পেস্ট করে OTP চেক করো।"); });
+        }).start());
+        Button bOtp = smallPopBtn("📬 OTP চেক", "#38BDF8", v -> {
+            final String m = etMail.getText().toString().trim(); if (m.isEmpty()) return;
+            tvOtp.setText("🔍 ইনবক্স চেক হচ্ছে...");
+            new Thread(() -> {
+                final JSONObject r = AllInOneTools.checkTempMailInboxRich(m);
+                runOnUiThread(() -> {
+                    String otp = r.optString("otp", "");
+                    if (!otp.isEmpty()) copyClip("OTP Code", otp);
+                    tvOtp.setText(otp.isEmpty() ? r.optString("text", "খালি").substring(0, Math.min(110, r.optString("text", "খালি").length())) : ("🔑 OTP: " + otp + " (কপি হয়েছে!)"));
+                });
+            }).start();
+        });
+        mBtns.addView(bGen); mBtns.addView(bOtp);
+        tabMail.addView(etMail); tabMail.addView(mBtns); tabMail.addView(tvOtp);
+
+        ScrollView siteSv = new ScrollView(this);
+        siteSv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(115)));
+        LinearLayout siteList = new LinearLayout(this); siteList.setOrientation(LinearLayout.VERTICAL);
+        String[][] providers = {
+            {"📧 Mail.tm (High Trust)", "https://mail.tm/en/"}, {"📧 Temp-Mail.org", "https://temp-mail.org/en/"},
+            {"📧 GuerrillaMail", "https://www.guerrillamail.com/"}, {"📧 YOPmail", "https://yopmail.com/"},
+            {"📧 10MinuteMail", "https://10minutemail.com/"}, {"📧 EmailOnDeck", "https://www.emailondeck.com/"},
+            {"📧 Mohmal", "https://www.mohmal.com/en"}, {"📧 TempMailo", "https://tempmailo.com/"},
+            {"📱 Receive-SMSS (Free No.)", "https://receive-smss.com/"}, {"📱 SMS24.me (Free No.)", "https://sms24.me/en"},
+            {"📱 Quackr.io (Free No.)", "https://quackr.io/temporary-numbers"}, {"📱 AnonymSMS (Free No.)", "https://anonymsms.com/"}
+        };
+        for (int i = 0; i < providers.length; i += 2) {
+            LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(0, dp(2), 0, dp(2));
+            final String u1 = providers[i][1];
+            r.addView(smallPopBtn(providers[i][0], "#1E293B", v -> createNewTab(providers[0][0].substring(0, 6), u1, true)));
+            if (i + 1 < providers.length) {
+                final String u2 = providers[i + 1][1];
+                r.addView(smallPopBtn(providers[i + 1][0], "#1E293B", v -> createNewTab("Temp", u2, true)));
+            }
+            siteList.addView(r);
+        }
+        siteSv.addView(siteList); tabMail.addView(siteSv);
+
+        // TAB 2: Persistent 5-API Link Shortener
+        final EditText etLong = new EditText(this); etLong.setHint("লম্বা অফার লিংক পেস্ট করো..."); etLong.setTextColor(Color.WHITE); etLong.setHintTextColor(Color.parseColor("#64748B"));
+        etLong.setTextSize(11.5f); etLong.setSingleLine(true); etLong.setBackground(btn3DBox("#1E293B", "#0F172A", "#334155", 8)); etLong.setPadding(dp(8), dp(6), dp(8), dp(6));
+        final EditText etShortOut = new EditText(this); etShortOut.setHint("শর্ট লিংক এখানে আসবে..."); etShortOut.setTextColor(Color.parseColor("#F59E0B")); etShortOut.setHintTextColor(Color.parseColor("#64748B"));
+        etShortOut.setTextSize(11.5f); etShortOut.setSingleLine(true); etShortOut.setBackground(btn3DBox("#1E293B", "#0F172A", "#334155", 8)); etShortOut.setPadding(dp(8), dp(6), dp(8), dp(6));
+        LinearLayout sBtns = new LinearLayout(this); sBtns.setOrientation(LinearLayout.HORIZONTAL); sBtns.setPadding(0, dp(5), 0, dp(5));
+        sBtns.addView(smallPopBtn("⚡ শর্ট করো (5-API)", "#F59E0B", v -> {
+            final String u = etLong.getText().toString().trim(); if (u.isEmpty()) return;
+            etShortOut.setText("শর্ট হচ্ছে...");
+            new Thread(() -> {
+                final String res = AllInOneTools.shortenUrlMulti(u);
+                runOnUiThread(() -> { etShortOut.setText(res); if (res.startsWith("http")) copyClip("Short Link", res); });
+            }).start();
+        }));
+        sBtns.addView(smallPopBtn("📋 কপি", "#10B981", v -> copyClip("Short Link", etShortOut.getText().toString().trim())));
+        tabShort.addView(etLong); tabShort.addView(sBtns); tabShort.addView(etShortOut);
+
+        panel.addView(tabMail); panel.addView(tabShort);
+        return panel;
+    }
+
+    private Button smallPopBtn(String txt, String hex, View.OnClickListener click) {
+        Button b = new Button(this); b.setText(txt); b.setTextColor(Color.WHITE); b.setTextSize(9.6f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+        b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(5), dp(6), dp(5), dp(6));
+        b.setBackground(btn3DBox(hex, hex, "#33FFFFFF", 7));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f); lp.setMargins(dp(2), 0, dp(2), 0);
+        b.setLayoutParams(lp); b.setOnClickListener(v -> { feedback(v); click.onClick(v); }); return b;
     }
 
     private void buildBrowserUI() {
@@ -355,67 +497,53 @@ public class BrowserActivity extends Activity {
             });
         }
 
+        // ULTRA-SLIM TOP BAR (Fixes bloated header in screenshot!)
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
-        top.setPadding(dp(8), dp(6), dp(8), dp(5));
+        top.setPadding(dp(6), dp(4), dp(6), dp(3));
 
-        // Slim Active Profile Status Strip (shows profile name & live @user!)
-        tvProfTag = new TextView(this);
-        tvProfTag.setText("⚡ Anti Brsr 3.0");
-        tvProfTag.setTextColor(Color.parseColor("#38BDF8"));
-        tvProfTag.setTextSize(10.5f);
-        tvProfTag.setTypeface(null, Typeface.BOLD);
-        tvProfTag.setSingleLine(true);
-        tvProfTag.setPadding(dp(3), 0, dp(3), dp(4));
-        tvProfTag.setOnClickListener(v -> showActiveProfilesSwitcher());
-
-        // WIDER & TALLER URL BOX (User requested bigger link box!)
         LinearLayout urlRow = new LinearLayout(this);
         urlRow.setOrientation(LinearLayout.HORIZONTAL);
         urlRow.setGravity(Gravity.CENTER_VERTICAL);
 
         etUrl = new EditText(this);
-        etUrl.setHint("সার্চ করো বা ওয়েবসাইট লিংক লেখো...");
+        etUrl.setHint("সার্চ বা URL...");
         etUrl.setTextColor(Color.parseColor("#F8FAFC"));
         etUrl.setHintTextColor(Color.parseColor("#94A3B8"));
-        etUrl.setTextSize(13.5f);
+        etUrl.setTextSize(12.2f);
         etUrl.setSingleLine(true);
         etUrl.setSelectAllOnFocus(true);
         etUrl.setImeOptions(EditorInfo.IME_ACTION_GO);
-        etUrl.setBackground(btn3DBox("#1B2536", "#111827", "#38BDF8", 12));
-        etUrl.setPadding(dp(12), dp(11), dp(12), dp(11));
-        etUrl.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        etUrl.setBackground(btn3DBox("#1B2536", "#111827", "#38BDF8", 9));
+        etUrl.setPadding(dp(9), dp(6), dp(9), dp(6));
+        etUrl.setLayoutParams(new LinearLayout.LayoutParams(0, dp(34), 1f));
 
         Button bGo = new Button(this);
-        bGo.setText("Go");
-        bGo.setTextColor(Color.parseColor("#0B0F17"));
-        bGo.setTextSize(12f);
-        bGo.setTypeface(null, Typeface.BOLD);
-        bGo.setAllCaps(false);
-        bGo.setMinHeight(0); bGo.setMinimumHeight(0);
-        bGo.setPadding(dp(11), dp(10), dp(11), dp(10));
-        bGo.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 11));
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        glp.setMargins(dp(5), 0, dp(4), 0);
-        bGo.setLayoutParams(glp);
+        bGo.setText("Go"); bGo.setTextColor(Color.parseColor("#0B0F17")); bGo.setTextSize(11f); bGo.setTypeface(null, Typeface.BOLD); bGo.setAllCaps(false);
+        bGo.setMinHeight(0); bGo.setMinimumHeight(0); bGo.setPadding(dp(8), 0, dp(8), 0);
+        bGo.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 9));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(40), dp(34)); glp.setMargins(dp(4), 0, dp(3), 0); bGo.setLayoutParams(glp);
+
+        Button bPop = new Button(this);
+        bPop.setText("🧰"); bPop.setTextSize(13f); bPop.setMinHeight(0); bPop.setMinimumHeight(0); bPop.setPadding(0, 0, 0, 0);
+        bPop.setBackground(btn3DBox("#10B981", "#059669", null, 9));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(34), dp(34)); plp.setMargins(0, 0, dp(3), 0); bPop.setLayoutParams(plp);
+        bPop.setOnClickListener(v -> { feedback(v); toggleFloatingToolsPopup(); });
 
         Button bMenu = new Button(this);
-        bMenu.setText("⋮");
-        bMenu.setTextColor(Color.WHITE);
-        bMenu.setTextSize(18);
-        bMenu.setMinHeight(0); bMenu.setMinimumHeight(0);
-        bMenu.setPadding(dp(10), dp(7), dp(10), dp(7));
-        bMenu.setBackground(btn3DBox("#1E293B", "#0F172A", "#38BDF8", 11));
-        urlRow.addView(etUrl); urlRow.addView(bGo); urlRow.addView(bMenu);
+        bMenu.setText("⋮"); bMenu.setTextColor(Color.WHITE); bMenu.setTextSize(16); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0); bMenu.setPadding(0, 0, 0, 0);
+        bMenu.setBackground(btn3DBox("#1E293B", "#0F172A", "#38BDF8", 9));
+        bMenu.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+        urlRow.addView(etUrl); urlRow.addView(bGo); urlRow.addView(bPop); urlRow.addView(bMenu);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
-        progressBar.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
+        progressBar.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)));
 
         HorizontalScrollView sScr = new HorizontalScrollView(this);
         sScr.setHorizontalScrollBarEnabled(false);
-        sScr.setPadding(0, dp(5), 0, dp(2));
+        sScr.setPadding(0, dp(3), 0, dp(1));
         sScr.setVisibility(DevConfigStore.isShortcutsVisible(this) ? View.VISIBLE : View.GONE);
         shortcutStrip = new LinearLayout(this);
         shortcutStrip.setOrientation(LinearLayout.HORIZONTAL);
@@ -423,27 +551,33 @@ public class BrowserActivity extends Activity {
 
         HorizontalScrollView tScr = new HorizontalScrollView(this);
         tScr.setHorizontalScrollBarEnabled(false);
-        tScr.setPadding(0, dp(3), 0, 0);
+        tScr.setPadding(0, dp(2), 0, 0);
         tabStrip = new LinearLayout(this);
         tabStrip.setOrientation(LinearLayout.HORIZONTAL);
         tScr.addView(tabStrip);
 
-        top.addView(tvProfTag); top.addView(urlRow); top.addView(progressBar); top.addView(sScr); top.addView(tScr);
+        top.addView(urlRow); top.addView(progressBar); top.addView(sScr); top.addView(tScr);
 
+        // Center FrameLayout holds WebViews + Persistent Native Floating Popup above them!
+        FrameLayout centerStack = new FrameLayout(this);
+        centerStack.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         webContainer = new FrameLayout(this);
-        webContainer.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        webContainer.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        floatingToolsPanel = buildPersistentFloatingToolsPanel();
+        centerStack.addView(webContainer);
+        centerStack.addView(floatingToolsPanel);
 
         LinearLayout bot = new LinearLayout(this);
         bot.setOrientation(LinearLayout.HORIZONTAL);
         bot.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
-        bot.setPadding(dp(5), dp(6), dp(5), dp(7));
-        bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.62f, v -> { if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) tabs.get(activeIdx).goBack(); }));
-        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> { safeSnapshotCurrent(); finish(); }));
+        bot.setPadding(dp(5), dp(5), dp(5), dp(6));
+        bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.62f, v -> onBackPressed()));
+        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> { safeSnapshotAndTabs(); finish(); }));
         bot.addView(botBtn("🎬 X Video Card", "#8B5CF6", "#6D28D9", Color.WHITE, 1.72f, v -> launchCardStudio()));
         bot.addView(botBtn("🍪ভল্ট", "#1E293B", "#0F172A", Color.parseColor("#F59E0B"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
         bot.addView(botBtn("📜50স্ক্রিপ্ট", "#10B981", "#059669", Color.parseColor("#0B0F17"), 1.18f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
 
-        root.addView(top); root.addView(webContainer); root.addView(bot);
+        root.addView(top); root.addView(centerStack); root.addView(bot);
         setContentView(root);
         bGo.setOnClickListener(v -> { feedback(v); etUrl.clearFocus(); navigateSmart(etUrl.getText().toString().trim()); });
         etUrl.setOnEditorActionListener((v, a, e) -> { bGo.performClick(); return true; });
@@ -452,9 +586,9 @@ public class BrowserActivity extends Activity {
 
     private Button botBtn(String t, String tH, String bH, int tc, float w, View.OnClickListener click) {
         Button b = new Button(this);
-        b.setText(t); b.setTextColor(tc); b.setTextSize(10.6f); b.setTypeface(null, Typeface.BOLD);
-        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(9), dp(2), dp(9));
-        b.setBackground(btn3DBox(tH, bH, "#263349", 10));
+        b.setText(t); b.setTextColor(tc); b.setTextSize(10.5f); b.setTypeface(null, Typeface.BOLD);
+        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(8), dp(2), dp(8));
+        b.setBackground(btn3DBox(tH, bH, "#263349", 9));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w);
         lp.setMargins(dp(2), 0, dp(2), 0);
         b.setLayoutParams(lp);
@@ -509,6 +643,9 @@ public class BrowserActivity extends Activity {
                 if (i >= 0 && url != null && url.startsWith("http")) {
                     tabUrls.set(i, url);
                     if (i == activeIdx) syncUrlBar(url);
+                    if (url.toLowerCase().contains("/account/access") && profile != null) {
+                        ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_status", "SUSPENDED", "SUSPENDED");
+                    }
                 }
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -536,20 +673,16 @@ public class BrowserActivity extends Activity {
                 if (tabs.indexOf(v) == activeIdx) { progressBar.setProgress(0); syncUrlBar(u); }
                 v.evaluateJavascript(StealthInjector.buildZoomCssJs(liveZoomPct), null);
                 if (sessionRestored && u != null && (u.contains("x.com") || u.contains("twitter.com"))) {
-                    safeSnapshotCurrent();
+                    safeSnapshotAndTabs();
                 }
                 if (forceDarkLocal) {
                     v.evaluateJavascript("(function(){if(!document.getElementById('_b30_dk')){let s=document.createElement('style');s.id='_b30_dk';s.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important;}img,video,canvas{filter:invert(1) hue-rotate(180deg)!important;}';(document.head||document.documentElement).appendChild(s);}})();", null);
                 }
                 if (profile.optBoolean("dock_on", true)) {
-                    String s1 = loadAssetJs("universal_sniffer_v3.js");
-                    String s2 = loadAssetJs("x_turbo_automator_v3.js");
-                    String s3 = loadAssetJs("x_card_studio_v3.js");
-                    String s4 = loadAssetJs("x_hub_v3.js");
-                    if (!s1.isEmpty()) v.evaluateJavascript(s1, null);
-                    if (!s2.isEmpty()) v.evaluateJavascript(s2, null);
-                    if (!s3.isEmpty()) v.evaluateJavascript(s3, null);
-                    if (!s4.isEmpty()) v.evaluateJavascript(s4, null);
+                    for (String jsFile : new String[]{"universal_sniffer_v3.js", "x_turbo_automator_v3.js", "x_card_studio_v3.js", "x_ads_automator_v3.js", "x_hub_v3.js"}) {
+                        String code = loadAssetJs(jsFile);
+                        if (!code.isEmpty()) v.evaluateJavascript(code, null);
+                    }
                 }
                 if (!DevConfigStore.isSafeMode(getApplicationContext())) {
                     try {
@@ -608,39 +741,34 @@ public class BrowserActivity extends Activity {
         JSONArray bms = ProfileStore.loadBookmarks(this);
         for (int i = 0; i < bms.length(); i++) {
             final JSONObject o = bms.optJSONObject(i); if (o == null) continue;
-            final String title = o.optString("title");
-            final String targetUrl = o.optString("url");
+            final String title = o.optString("title"), targetUrl = o.optString("url");
             Button b = new Button(this);
-            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(10.2f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(9), dp(5), dp(9), dp(5));
-            b.setBackground(btn3DBox("#1E293B", "#111827", "#38BDF8", 12));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, dp(5), 0);
-            b.setLayoutParams(lp);
+            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(9.5f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(7), dp(3), dp(7), dp(3));
+            b.setBackground(btn3DBox("#1E293B", "#111827", "#334155", 9));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24));
+            lp.setMargins(0, 0, dp(4), 0); b.setLayoutParams(lp);
             b.setOnClickListener(v -> {
                 feedback(v);
-                // Smart 👤 Profile shortcut: opens exact logged-in @username or clicks X's native Profile Nav link!
                 if (targetUrl.contains("/i/profile") || title.contains("Profile")) {
                     String u = profile != null ? profile.optString("x_user", "").trim() : "";
                     if (!u.isEmpty()) navigateSmart("https://x.com/" + u);
                     else evalActiveJs("(function(){let p=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]');if(p)p.click();else location.href='https://x.com/i/profile';})();");
-                } else {
-                    navigateSmart(targetUrl);
-                }
+                } else navigateSmart(targetUrl);
             });
             shortcutStrip.addView(b);
         }
         Button add = new Button(this);
-        add.setText("＋সেভ"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(10.2f); add.setAllCaps(false); add.setTypeface(null, Typeface.BOLD);
-        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(9), dp(5), dp(9), dp(5));
-        add.setBackground(btn3DBox("#F59E0B", "#D97706", null, 12));
+        add.setText("＋"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(10f); add.setAllCaps(false); add.setTypeface(null, Typeface.BOLD);
+        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(7), 0, dp(7), 0);
+        add.setBackground(btn3DBox("#F59E0B", "#D97706", null, 9));
+        add.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24)));
         add.setOnClickListener(v -> {
             if (tabs.isEmpty()) return;
             try {
                 JSONArray a = ProfileStore.loadBookmarks(this);
                 a.put(new JSONObject().put("title", "⭐ " + tabTitles.get(activeIdx)).put("url", tabUrls.get(activeIdx)));
-                ProfileStore.saveBookmarks(this, a);
-                renderShortcuts();
+                ProfileStore.saveBookmarks(this, a); renderShortcuts();
                 Toast.makeText(this, "⭐ শর্টকাট সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show();
             } catch (Exception ignored) {}
         });
@@ -669,24 +797,24 @@ public class BrowserActivity extends Activity {
         for (int i = 0; i < tabs.size(); i++) {
             final int ti = i; boolean act = (i == activeIdx);
             LinearLayout pill = new LinearLayout(this);
-            pill.setOrientation(LinearLayout.HORIZONTAL);
-            pill.setBackground(btn3DBox(act ? "#1B2536" : "#111827", act ? "#161F30" : "#0B0F17", act ? "#38BDF8" : "#263349", 9));
-            pill.setPadding(dp(9), dp(4), dp(7), dp(4));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, dp(5), 0);
-            pill.setLayoutParams(lp);
+            pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setBackground(btn3DBox(act ? "#1E293B" : "#111827", act ? "#161F30" : "#0B0F17", act ? "#38BDF8" : "#263349", 8));
+            pill.setPadding(dp(7), dp(2), dp(6), dp(2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(23));
+            lp.setMargins(0, 0, dp(4), 0); pill.setLayoutParams(lp);
             TextView t = new TextView(this);
-            t.setText(tabTitles.get(i)); t.setTextColor(act ? Color.WHITE : Color.parseColor("#94A3B8")); t.setTextSize(10.5f);
+            t.setText(tabTitles.get(i)); t.setTextColor(act ? Color.WHITE : Color.parseColor("#94A3B8")); t.setTextSize(9.6f);
             t.setOnClickListener(v -> switchTab(ti));
             TextView x = new TextView(this);
-            x.setText("  ✕"); x.setTextColor(Color.parseColor("#F43F5E")); x.setTextSize(10.5f);
+            x.setText(" ✕"); x.setTextColor(Color.parseColor("#F43F5E")); x.setTextSize(9.6f);
             x.setOnClickListener(v -> closeTab(ti));
             pill.addView(t); pill.addView(x); tabStrip.addView(pill);
         }
         Button add = new Button(this);
-        add.setText("+"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(12); add.setTypeface(null, Typeface.BOLD);
-        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(10), dp(3), dp(10), dp(3));
-        add.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 9));
+        add.setText("+"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(11); add.setTypeface(null, Typeface.BOLD);
+        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(8), 0, dp(8), 0);
+        add.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 8));
+        add.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(23)));
         add.setOnClickListener(v -> createNewTab("Google", "https://www.google.com", true));
         tabStrip.addView(add);
     }
@@ -745,37 +873,58 @@ public class BrowserActivity extends Activity {
         if (req == REQ_DL_PERM && pendingDownloadUrl != null) { String u = pendingDownloadUrl; pendingDownloadUrl = null; triggerDownload(u, null); }
     }
 
+    // FIXED v3.2: NORMAL BROWSER BACK BEHAVIOR (History -> Previous Tab -> Double-Back Exit!)
     @Override public void onBackPressed() {
-        if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) { tabs.get(activeIdx).goBack(); return; }
+        if (floatingToolsPanel != null && floatingToolsPanel.getVisibility() == View.VISIBLE) {
+            floatingToolsPanel.setVisibility(View.GONE);
+            return;
+        }
+        if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) {
+            tabs.get(activeIdx).goBack();
+            return;
+        }
+        if (tabs.size() > 1) {
+            closeTab(activeIdx);
+            return;
+        }
         long now = System.currentTimeMillis();
         if (now - lastBackPressMs < 2000) {
-            safeSnapshotCurrent();
+            safeSnapshotAndTabs();
             finish();
         } else {
             lastBackPressMs = now;
-            Toast.makeText(this, "◀ আবার Back চাপলে কন্ট্রোলার রুমে যাবে", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "◀ আবার Back চাপলে কন্ট্রোলার রুমে যাবে (ট্যাব সেভ থাকবে!)", Toast.LENGTH_SHORT).show();
         }
     }
 
+    @Override protected void onPause() {
+        super.onPause();
+        safeSnapshotAndTabs();
+    }
+
     @Override protected void onDestroy() {
-        safeSnapshotCurrent();
+        safeSnapshotAndTabs();
         for (WebView w : tabs) { try { w.destroy(); } catch (Exception ignored) {} }
         tabs.clear();
         super.onDestroy();
     }
 
     private class BrsrBridge {
-        @JavascriptInterface public void onUrlChanged(String u) {
-            syncUrlBar(u);
+        @JavascriptInterface public void onUrlChanged(String u) { syncUrlBar(u); }
+        @JavascriptInterface public void onAccountSuspended(String status) {
+            if (profile == null || !sessionRestored) return;
+            try { profile.put("x_status", "SUSPENDED"); } catch (Exception ignored) {}
+            ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_status", "SUSPENDED", "SUSPENDED");
+            runOnUiThread(() -> Toast.makeText(BrowserActivity.this, "🔴 এই অ্যাকাউন্ট SUSPENDED/LOCKED ধরা পড়েছে!", Toast.LENGTH_LONG).show());
         }
         @JavascriptInterface public void onUserDetected(String u) {
             if (u == null || u.trim().isEmpty() || profile == null || !sessionRestored) return;
             final String clean = u.trim();
-            try { profile.put("x_user", clean); profile.put("x_status", "LIVE"); } catch (Exception ignored) {}
-            ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_user", clean, "LIVE");
-            runOnUiThread(() -> {
-                if (tvProfTag != null) tvProfTag.setText("⚡ " + profile.optString("name", "Profile") + " • @" + clean);
-            });
+            // Do NOT override SUSPENDED with LIVE!
+            String curSt = profile.optString("x_status", "NEW");
+            String nextSt = "SUSPENDED".equals(curSt) ? "SUSPENDED" : "LIVE";
+            try { profile.put("x_user", clean); profile.put("x_status", nextSt); } catch (Exception ignored) {}
+            ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_user", clean, nextSt);
         }
         @JavascriptInterface public void onCredsCaptured(String u, String em, String pw) {
             if (profile == null || !sessionRestored) return;
@@ -789,22 +938,15 @@ public class BrowserActivity extends Activity {
         }
         @JavascriptInterface public String getAiConfig() {
             try {
-                return new JSONObject()
-                    .put("provider", sp.getString("ai_provider", "gemini"))
-                    .put("key", sp.getString("ai_key", ""))
-                    .put("model", sp.getString("ai_model", "gemini-2.0-flash"))
-                    .put("url", sp.getString("ai_url", ""))
-                    .toString();
+                return new JSONObject().put("provider", sp.getString("ai_provider", "gemini")).put("key", sp.getString("ai_key", ""))
+                    .put("model", sp.getString("ai_model", "gemini-2.0-flash")).put("url", sp.getString("ai_url", "")).toString();
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public String getHubState() {
             try {
-                return new JSONObject()
-                    .put("zoom", liveZoomPct)
-                    .put("speed", DevConfigStore.getAutoSpeedMode(getApplicationContext()))
+                return new JSONObject().put("zoom", liveZoomPct).put("speed", DevConfigStore.getAutoSpeedMode(getApplicationContext()))
                     .put("pauseChallenge", DevConfigStore.isPauseOnChallenge(getApplicationContext()))
-                    .put("profileName", profile != null ? profile.optString("name", "Profile") : "Profile")
-                    .toString();
+                    .put("profileName", profile != null ? profile.optString("name", "Profile") : "Profile").toString();
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public void setSpeedMode(String m) { runOnUiThread(() -> setAutoSpeedMode(m)); }
@@ -826,8 +968,8 @@ public class BrowserActivity extends Activity {
             } catch (Exception ignored) {}
         }
         @JavascriptInterface public void openAiStudio() { runOnUiThread(() -> startActivity(new Intent(BrowserActivity.this, AiWebActivity.class))); }
-        @JavascriptInterface public void openTempMailDialog() { runOnUiThread(() -> BrowserDialogsHelper.openQuickTempMail(BrowserActivity.this)); }
-        @JavascriptInterface public void openShortenerDialog() { runOnUiThread(() -> BrowserDialogsHelper.openQuickShortener(BrowserActivity.this)); }
+        @JavascriptInterface public void openTempMailDialog() { runOnUiThread(() -> toggleFloatingToolsPopup()); }
+        @JavascriptInterface public void openShortenerDialog() { runOnUiThread(() -> toggleFloatingToolsPopup()); }
         @JavascriptInterface public void openSuperKitDialog() { runOnUiThread(() -> BrowserDialogsHelper.showQuickSuperKitDialog(BrowserActivity.this)); }
         @JavascriptInterface public void awardXp(int xp, String action) {
             runOnUiThread(() -> Toast.makeText(BrowserActivity.this, BarakahHudEngine.awardAction(BrowserActivity.this, xp, action), Toast.LENGTH_SHORT).show());

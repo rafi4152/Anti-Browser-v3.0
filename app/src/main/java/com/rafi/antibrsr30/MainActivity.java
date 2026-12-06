@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView title = new TextView(this); title.setText("Anti Brsr 3.0"); title.setSingleLine(true);
         title.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); title.setTextSize(15f); title.setTypeface(null, Typeface.BOLD);
-        TextView subT = new TextView(this); subT.setText("v3.1 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
+        TextView subT = new TextView(this); subT.setText("v3.2 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
         subT.setTextColor(Color.parseColor("#38BDF8")); subT.setTextSize(9.8f); subT.setSingleLine(true);
         titleCol.addView(title); titleCol.addView(subT);
 
@@ -445,7 +445,7 @@ public class MainActivity extends Activity {
             final JSONObject p = profiles.optJSONObject(idx); if (p == null) continue;
             final String pid = p.optString("id");
             if (!"All Profiles".equals(currentFolder) && !currentFolder.equals(p.optString("folder", "Twitter All Account"))) continue;
-            final String name = p.optString("name", "X-30-#" + (idx + 1)), u = p.optString("x_user", ""), tag = p.optString("tag", ""), px = p.optString("proxy", ""), nt = p.optString("note", "");
+            final String name = p.optString("name", "TWITTER " + (idx + 1)), u = p.optString("x_user", ""), tag = p.optString("tag", ""), px = p.optString("proxy", ""), nt = p.optString("note", "");
             final String tok = p.optString("auth_token", ProfileStore.extractAuthTokenFromHeader(p.optString("cookies_header")));
             String st = p.optString("x_status", "NEW");
 
@@ -457,13 +457,16 @@ public class MainActivity extends Activity {
             if (!searchQ.isEmpty() && !name.toLowerCase().contains(searchQ) && !u.toLowerCase().contains(searchQ)
                     && !tag.toLowerCase().contains(searchQ) && !px.toLowerCase().contains(searchQ) && !nt.toLowerCase().contains(searchQ)) continue;
 
+            String[] neonPalette = {"#38BDF8", "#10B981", "#F59E0B", "#A855F7", "#EC4899", "#06B6D4"};
+            String[] topShades = {"#12263A", "#0F2922", "#2B1E0F", "#221638", "#2E1529", "#0E2833"};
             boolean isRunning = ActiveSessionRegistry.isRunning(pid);
             boolean isSel = selectedIds.contains(pid);
-            String borderHex = isSel ? "#FFFFFF" : (isRunning ? "#10B981" : ("SUSPENDED".equals(st) ? "#F43F5E" : DevConfigStore.borderSubtle(this)));
+            String borderHex = isSel ? "#FFFFFF" : ("SUSPENDED".equals(st) ? "#F43F5E" : (isRunning ? "#10B981" : neonPalette[idx % neonPalette.length]));
+            String cardTopHex = DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topShades[idx % topShades.length];
 
             LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(btn3DBox(DevConfigStore.bgCardTop(this), DevConfigStore.bgCardBot(this), borderHex, rad));
-            if (Build.VERSION.SDK_INT >= 21) card.setElevation(dp(3));
+            card.setBackground(btn3DBox(cardTopHex, DevConfigStore.bgCardBot(this), borderHex, rad));
+            if (Build.VERSION.SDK_INT >= 21) card.setElevation(dp(5));
             int pUse = compact ? Math.max(7, pad - 4) : pad;
             card.setPadding(dp(pUse), dp(pUse), dp(pUse), dp(pUse));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -485,11 +488,20 @@ public class MainActivity extends Activity {
             TextView tvT = new TextView(this); tvT.setText(name + (tag.isEmpty() ? "" : " • " + tag)); tvT.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); tvT.setTextSize((compact ? 12.5f : 13.8f) * fs); tvT.setTypeface(null, Typeface.BOLD); tvT.setSingleLine(true);
 
             String lastOp = p.optString("last_opened", "");
-            String stBadge = isRunning ? "RUNNING" : ("LIVE".equals(st) ? "LIVE" : ("SUSPENDED".equals(st) ? "DEAD" : "NEW"));
-            TextView tvM = new TextView(this); tvM.setText(stBadge + (u.isEmpty() ? "" : (" • @" + u)) + (lastOp.isEmpty() ? "" : (" • 🕒 " + lastOp)));
-            tvM.setTextColor(Color.parseColor(isRunning ? "#10B981" : ("SUSPENDED".equals(st) ? "#FB7185" : DevConfigStore.txtSub(this))));
+            String stBadge = "SUSPENDED".equals(st) ? "🔴 DEAD" : (isRunning ? "🟢 RUNNING" : ("LIVE".equals(st) ? "🟢 LIVE" : "🟡 NEW"));
+            TextView tvM = new TextView(this); tvM.setText(stBadge + (u.isEmpty() ? "" : (" • @" + u)));
+            tvM.setTextColor(Color.parseColor("SUSPENDED".equals(st) ? "#FB7185" : (isRunning ? "#10B981" : borderHex)));
             tvM.setTextSize((compact ? 10f : 10.8f) * fs); tvM.setSingleLine(true); tvM.setPadding(0, dp(2), 0, 0);
-            mid.addView(tvT); mid.addView(tvM); topRow.addView(mid);
+            mid.addView(tvT); mid.addView(tvM);
+            if (!lastOp.isEmpty()) {
+                TextView tvTime = new TextView(this);
+                tvTime.setText("🕒 " + lastOp);
+                tvTime.setTextColor(Color.parseColor(DevConfigStore.txtSub(this)));
+                tvTime.setTextSize(9.5f * fs);
+                tvTime.setSingleLine(true);
+                mid.addView(tvTime);
+            }
+            topRow.addView(mid);
 
             int bSz = compact ? 34 : 38;
             if (isRunning) {
@@ -650,31 +662,71 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    // 🛠️ TAB 2: FULL DEVELOPER STUDIO
+    private LinearLayout gridRow(View c1, View c2) {
+        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dp(9)); r.setLayoutParams(lp);
+        r.addView(c1); r.addView(c2); return r;
+    }
+
+    private LinearLayout gridCard(String icon, String title, String sub, String accent, String topBg, View.OnClickListener click) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(btn3DBox(DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topBg, DevConfigStore.bgCardBot(this), accent, 15));
+        if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(4));
+        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        lp.setMargins(dp(4), 0, dp(4), 0); c.setLayoutParams(lp);
+        TextView tIc = new TextView(this); tIc.setText(icon); tIc.setTextSize(22f);
+        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this)));
+        t1.setTextSize(12.2f); t1.setTypeface(null, Typeface.BOLD); t1.setPadding(0, dp(5), 0, dp(2));
+        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor(DevConfigStore.txtSub(this))); t2.setTextSize(9.8f);
+        c.addView(tIc); c.addView(t1); c.addView(t2);
+        c.setOnClickListener(v -> { feedback(v); click.onClick(v); }); return c;
+    }
+
+    // 🛠️ TAB 2: MODERN 2-COLUMN DEVELOPER STUDIO GRID
     private void renderDevStealthTab() {
-        contentContainer.addView(actionCard("🤖 আইসোলেটেড AI Studio (১২+ AI • সেশন মুছবে না!)", "Gemini, ChatGPT, Claude, Grok, DeepSeek — আলাদা :ai_studio প্রসেসে পার্মানেন্ট লগইন", "#38BDF8", v -> startActivity(new Intent(this, AiWebActivity.class))));
-        contentContainer.addView(actionCard("🎨 ভিজ্যুয়াল থিম ও কাস্টমাইজার", "৬টি মডার্ন থিম, জুম 50–130% (ডিফল্ট 85%), স্পিড SAFE/FAST/TURBO ও কমপ্যাক্ট কার্ড", "#F59E0B", v -> MainDevAndSuperKitHelper.showVisualDevStudio(this)));
-        contentContainer.addView(actionCard("🛡️ ১২-ভেক্টর স্টিলথ কন্ট্রোল রুম (Native Cloak)", "GPU/WebGL/Canvas/UserAgentData • " + FingerprintDatabase.getTotalVectorCount(this) + "টি অফলাইন ভেক্টর", "#8B5CF6", v -> MainDevAndSuperKitHelper.showMasterStealthDialog(this)));
-        contentContainer.addView(actionCard("🧠 লোকাল অফলাইন AI প্লেগ্রাউন্ড (" + LocalAiEngine.getTemplateCount(this) + "+)", "০ ইন্টারনেটেই স্পিনট্যাক্স ভাইরাল হুক, CPA ক্যাপশন, মেগা টিজার ও অফলাইন আইডি!", "#10B981", v -> MainDevAndSuperKitHelper.showOfflineAiPlayground(this)));
-        contentContainer.addView(actionCard("💻 মাস্টার Raw JSON কনফিগ এডিটর", "পুরো অ্যাপের সব কনফিগারেশন সরাসরি Raw JSON এডিট/ব্যাকআপ করো", "#EC4899", v -> MainDevAndSuperKitHelper.showGlobalConfigJsonEditor(this)));
-        contentContainer.addView(actionCard("📜 গ্লোবাল অটো-স্ক্রিপ্টস ও 📦 ScriptPacks লোডার", "আনলিমিটেড স্ক্রিপ্ট, ⬆ রিঅর্ডার, ON/OFF + এক্সটার্নাল .js/.json প্যাক ইমপোর্ট", "#0284C7", v -> MainDevAndSuperKitHelper.showGlobalScriptsManager(this)));
-        contentContainer.addView(actionCard("🔖 Bookmarklets ভল্ট ম্যানেজার", "নিজের যেকোনো Bookmarklet অ্যাড, এডিট, ডিলিট ও রিঅর্ডার করো", "#14B8A6", v -> MainDevAndSuperKitHelper.showBookmarkletsManager(this)));
-        contentContainer.addView(actionCard("🔑 Online AI API Keys ও শেয়ার্ড চ্যাট হিস্ট্রি", "Gemini / OpenAI / Groq / OpenRouter — একবার বসালে সব প্রোফাইলে চলবে", "#A855F7", v -> MainDevAndSuperKitHelper.showAiApiSettings(this)));
-        contentContainer.addView(actionCard("🤲 বারাকাহ ৳১০ লাখ+ টার্গেট ও কাস্টম কোটস", "নিজের মোটিভেশন কোটস, আনলিমিটেড টার্গেট ও ইনকাম লগ এডিট করো", "#10B981", v -> MainDevAndSuperKitHelper.showQuotesAndGoalEditor(this)));
-        contentContainer.addView(actionCard("📂 ফোল্ডার পাথ ও লাইভ hotpatch_v3.js এডিটর", AppPaths.getWorkspaceDir(this).getAbsolutePath(), "#38BDF8", v -> MainDevAndSuperKitHelper.showHotPatchAndPathsDialog(this)));
+        contentContainer.addView(gridRow(
+            gridCard("🤖", "AI Studio (১২+)", "আলাদা :ai_studio লগইন", "#38BDF8", "#12263A", v -> startActivity(new Intent(this, AiWebActivity.class))),
+            gridCard("🎨", "থিম ও জুম", "৬ থিম, 85% জুম, ডান্স", "#F59E0B", "#2B1E0F", v -> MainDevAndSuperKitHelper.showVisualDevStudio(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🛡️", "স্টিলথ রুম", "Clean / 12-Vector", "#A855F7", "#221638", v -> MainDevAndSuperKitHelper.showMasterStealthDialog(this)),
+            gridCard("🧠", "অফলাইন AI", LocalAiEngine.getTemplateCount(this) + "+ স্পিনট্যাক্স", "#10B981", "#0F2922", v -> MainDevAndSuperKitHelper.showOfflineAiPlayground(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🔖", "Bookmarklets", "এডিট / রিঅর্ডার / অ্যাড", "#EC4899", "#2E1529", v -> MainDevAndSuperKitHelper.showBookmarkletsManager(this)),
+            gridCard("📜", "Global Scripts", "অটো-JS ও ScriptPacks", "#06B6D4", "#0E2833", v -> MainDevAndSuperKitHelper.showGlobalScriptsManager(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🔑", "AI API Keys", "Gemini/OpenAI/Groq", "#8B5CF6", "#1F1638", v -> MainDevAndSuperKitHelper.showAiApiSettings(this)),
+            gridCard("💻", "Master JSON", "সরাসরি কনফিগ এডিট", "#F43F5E", "#2D121D", v -> MainDevAndSuperKitHelper.showGlobalConfigJsonEditor(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🤲", "বারাকাহ HUD", "টার্গেট ও কাস্টম কোটস", "#10B981", "#0F2922", v -> MainDevAndSuperKitHelper.showQuotesAndGoalEditor(this)),
+            gridCard("📂", "Hot-Patch", "পাথ ও hotpatch_v3.js", "#38BDF8", "#12263A", v -> MainDevAndSuperKitHelper.showHotPatchAndPathsDialog(this))
+        ));
         contentContainer.addView(actionCard("☁️ Firebase ক্লাউড সিঙ্ক ও ফুল ZIP ব্যাকআপ", "ক্লাউড আপলোড/রিস্টোর ও লোকাল ZIP ব্যাকআপ", "#6366F1", v -> MainDevAndSuperKitHelper.showCloudBackupMenu(this)));
     }
 
-    // 🧰 TAB 3: SUPERKIT + DEEP TRASH HUB + 15-POINT APP HOSPITAL
+    // 🧰 TAB 3: MODERN 2-COLUMN SUPERKIT GRID
     private void renderSuperKitTab() {
-        contentContainer.addView(actionCard("📧 ইন-অ্যাপ Temp Mail ও অটো-OTP ইনবক্স", "ইনস্ট্যান্ট ডিসপোজেবল মেইল + ৬–৮ ডিজিট OTP কোড অটো কপি!", "#10B981", v -> MainDevAndSuperKitHelper.showTempMailTool(this)));
-        contentContainer.addView(actionCard("🔗 ৫-API লিংক শর্টনার (সিঙ্গেল + বাল্ক)", "is.gd → v.gd → TinyURL → clck.ru → da.gd — ১ ক্লিকে ২৫টি লিংক শর্ট!", "#F59E0B", v -> MainDevAndSuperKitHelper.showLinkShortenerTool(this)));
-        contentContainer.addView(actionCard("🔎 ৮-হপ রিডাইরেক্ট চেইন ও অফার টেস্টার", "অফার লিংক কয়টা হোপ ঘুরে কোথায় যাচ্ছে স্পিডসহ লাইভ দেখো", "#0D9488", v -> MainDevAndSuperKitHelper.showRedirectTesterTool(this)));
-        contentContainer.addView(actionCard("☁️ ৩-API টেম্প ছবি/ভিডিও/ফাইল আপলোডার", "Litterbox 24h → Catbox → 0x0.st — গ্যালারি থেকে ডাইরেক্ট লিংক বের করো", "#38BDF8", v -> { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i, REQ_TEMP_UPLOAD); }));
-        contentContainer.addView(actionCard("🧮 অফলাইন ইউটিলিটি টুলবক্স (৬ টুলস)", "UTM বিল্ডার, URL ক্লিনার, Base64, SHA-256, USD→BDT ও ওয়ার্ল্ড ক্লক", "#F59E0B", v -> MainDevAndSuperKitHelper.showOfflineUtilitiesMenu(this)));
-        contentContainer.addView(actionCard("🏥 ১৫-পয়েন্ট App Hospital ও সিকিউরিটি অডিট", "অটো-হিল, ডায়াগনস্টিক বান্ডেল, অরফান কুকি ক্লিন, ক্র্যাশ লগ ও ব্যাটারি গার্ড", "#F43F5E", v -> MainDevAndSuperKitHelper.showAppHospitalDialog(this)));
-        contentContainer.addView(actionCard("📥 আনলিমিটেড বাল্ক অ্যাকাউন্ট/টোকেন ইমপোর্ট", "একসাথে ১০০০+ auth_token বা user:pass:email:token ইমপোর্ট করো", "#8B5CF6", v -> showBulkImport()));
-        contentContainer.addView(actionCard("🔍 একুরেট X লাইভ/ডেড চেকার + 📄 CSV এক্সপোর্ট", "রিয়েল JSON চেক (ভুয়া LIVE দেখাবে না!) + ডুপ্লিকেট অডিট + CSV", "#10B981", v -> showCheckAndExportMenu()));
+        contentContainer.addView(gridRow(
+            gridCard("📧", "Temp Mail", "অটো-OTP ইনবক্স চেক", "#10B981", "#0F2922", v -> MainDevAndSuperKitHelper.showTempMailTool(this)),
+            gridCard("🔗", "Shortener", "৫-API সিঙ্গেল ও বাল্ক", "#F59E0B", "#2B1E0F", v -> MainDevAndSuperKitHelper.showLinkShortenerTool(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🔎", "Redirect চেক", "৮-হপ অফার ট্রেসার", "#06B6D4", "#0E2833", v -> MainDevAndSuperKitHelper.showRedirectTesterTool(this)),
+            gridCard("☁️", "Temp Upload", "৩-API মিডিয়া লিংক", "#38BDF8", "#12263A", v -> { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i, REQ_TEMP_UPLOAD); })
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🧮", "অফলাইন কিট", "UTM/Base64/BDT/Clock", "#A855F7", "#221638", v -> MainDevAndSuperKitHelper.showOfflineUtilitiesMenu(this)),
+            gridCard("🏥", "App Hospital", "১৫-পয়েন্ট অটো-হিল", "#F43F5E", "#2D121D", v -> MainDevAndSuperKitHelper.showAppHospitalDialog(this))
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("📥", "বাল্ক ইমপোর্ট", "১০০০+ টোকেন/আইডি", "#8B5CF6", "#1F1638", v -> showBulkImport()),
+            gridCard("🔍", "লাইভ/CSV", "একুরেট চেক ও এক্সপোর্ট", "#10B981", "#0F2922", v -> showCheckAndExportMenu())
+        ));
         contentContainer.addView(actionCard("🗑️ ডিপ ট্র্যাশ হাব (" + trash.length() + "টি • ১০ সাব-টুল)", "সিঙ্গেল/অল রিস্টোর, ফ্রেশ UA রিস্টোর, টোকেন/CSV/JSON এক্সপোর্ট ও ক্লিনআপ", "#64748B", v -> MainBulkAndTrashHelper.showDeepTrashHub(this)));
     }
 
@@ -752,21 +804,29 @@ public class MainActivity extends Activity {
             final JSONObject p = profiles.getJSONObject(idx);
             String tok = p.optString("auth_token", ProfileStore.extractAuthTokenFromHeader(p.optString("cookies_header")));
             final String fmt = tok.isEmpty() ? "" : ("auth_token=" + tok + ";");
+            ScrollView sv = new ScrollView(this);
             LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(10), dp(14), dp(10));
-            TextView cred = new TextView(this);
-            cred.setText("👤 @" + p.optString("x_user", "—") + " | 📧 " + p.optString("x_email", "—") + "\n🔐 Pass: " + p.optString("x_pass", "—") + " | 📅 " + p.optString("dob", "—"));
-            cred.setTextSize(11.5f); cred.setPadding(0, 0, 0, dp(6));
-            final EditText et = mkEdit("auth_token=...;", fmt.isEmpty() ? p.optString("cookies_header") : fmt); et.setMinLines(4);
-            lay.addView(cred); lay.addView(et);
-            new AlertDialog.Builder(this).setTitle("📋 ভল্ট: " + p.optString("name")).setView(lay)
-                .setPositiveButton("সেভ", (d, w) -> {
+            final EditText eUser = mkEdit("👤 @Username (হাত দিয়ে এডিট করো)", p.optString("x_user", ""));
+            final EditText eEmail = mkEdit("📧 Email", p.optString("x_email", ""));
+            final EditText ePass = mkEdit("🔐 Password", p.optString("x_pass", ""));
+            final EditText eDob = mkEdit("📅 DOB", p.optString("dob", ""));
+            final EditText et = mkEdit("🔑 auth_token=...; অথবা ফুল কুকি", fmt.isEmpty() ? p.optString("cookies_header") : fmt); et.setMinLines(3);
+            lay.addView(eUser); lay.addView(eEmail); lay.addView(ePass); lay.addView(eDob); lay.addView(et);
+            sv.addView(lay);
+            new AlertDialog.Builder(this).setTitle("✏️ এডিট ভল্ট: " + p.optString("name")).setView(sv)
+                .setPositiveButton("সেভ করো ✅", (d, w) -> {
                     try {
+                        p.put("x_user", eUser.getText().toString().trim().replace("@", ""));
+                        p.put("x_email", eEmail.getText().toString().trim());
+                        p.put("x_pass", ePass.getText().toString().trim());
+                        p.put("dob", eDob.getText().toString().trim());
                         String v = et.getText().toString().trim(); p.put("cookies_header", v);
                         String t = ProfileStore.extractAuthTokenFromHeader(v);
                         if (t.isEmpty()) t = SecurityGuardEngine.sanitizeAuthToken(v);
-                        if (!t.isEmpty()) p.put("auth_token", t);
+                        p.put("auth_token", t);
                         CookieVaultEngine.clearProfileVaultFile(this, p.optString("id"));
                         profiles.put(idx, p); ProfileStore.saveProfiles(this, profiles); renderActiveTab();
+                        Toast.makeText(this, "✅ ভল্ট ও টোকেন সেভ হয়েছে!", Toast.LENGTH_SHORT).show();
                     } catch (Exception ignored) {}
                 })
                 .setNeutralButton("📋 কপি Token", (d, w) -> copyClip("auth_token", fmt))
