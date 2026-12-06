@@ -37,8 +37,8 @@ public class MainDevAndSuperKitHelper {
         TextView tTheme = new TextView(act); tTheme.setText("🎨 থিম বেছে নাও:"); tTheme.setTextSize(12f);
         final Spinner spT = new Spinner(act);
         spT.setAdapter(new ArrayAdapter<>(act, android.R.layout.simple_spinner_dropdown_item, new String[]{
-            "🌿 Emerald Barakah (ডিফল্ট)", "🖤 Pure AMOLED Pitch Black", "🌊 Midnight Ocean Blue",
-            "🔥 Amber Hustle Dark", "💜 Royal Indigo Dark", "☀️ Clean Daylight"
+            "🌌 Obsidian Slate (মডার্ন ডিফল্ট)", "🖤 Pure AMOLED Pitch Black", "🌿 Emerald Dark",
+            "🔥 Warm Carbon Dark", "💜 Deep Violet Dark", "☀️ Clean Daylight"
         }));
         spT.setSelection(DevConfigStore.getThemeIdx(act));
 
@@ -98,15 +98,15 @@ public class MainDevAndSuperKitHelper {
     // 🛡️ GOLOGIN-STYLE 12-VECTOR STEALTH CONTROL ROOM
     public static void showMasterStealthDialog(final MainActivity act) {
         final SharedPreferences sp = act.getSp();
-        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#05130E"));
+        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
 
         TextView head = new TextView(act);
-        head.setText("🛡️ অফলাইন ডাটাবেস: " + FingerprintDatabase.getTotalVectorCount(act) + "টি রিয়েল ডিভাইস ও UA ভেক্টর লোডেড ✅\nডিফল্ট X-Safe (0-Mask) মোডে টুইটার Arkose আটকাবে না!");
+        head.setText("🛡️ অফলাইন ডাটাবেস: " + FingerprintDatabase.getTotalVectorCount(act) + "টি রিয়েল ডিভাইস ও GPU/UA ভেক্টর লোডেড ✅\nNative toString() ক্লোকিং সক্রিয় — চাইলে ১ ট্যাপে Full Mask ↔ X-Safe বদলাও!");
         head.setTextColor(Color.parseColor("#A7F3D0")); head.setTextSize(11f); head.setPadding(0, 0, 0, dp(act, 8));
         lay.addView(head);
 
-        final CheckBox cbM = mkChk(act, "🎭 মাস্টার ফুল হার্ডওয়্যার মাস্কিং (OFF = X-Safe মোড)", sp.getBoolean("stealth_full_mask", false));
+        final CheckBox cbM = mkChk(act, "🎭 মাস্টার ফুল হার্ডওয়্যার মাস্কিং (OFF = X-Safe মোড)", DevConfigStore.isFullStealthMask(act));
         final CheckBox cbW = mkChk(act, "🛡️ WebRTC আসল IP লিক ব্লক", sp.getBoolean("stealth_webrtc_off", true));
         final CheckBox cbC = mkChk(act, "🎨 Canvas 2D নয়েজ মাস্কিং", sp.getBoolean("stealth_canvas_mask", true));
         final CheckBox cbG = mkChk(act, "🎮 WebGL / WebGL2 GPU মাস্কিং", sp.getBoolean("stealth_webgl_mask", true));
@@ -203,7 +203,7 @@ public class MainDevAndSuperKitHelper {
     // 📜 GLOBAL AUTO-SCRIPTS MANAGER + EXTERNAL SCRIPT PACK LOADER
     public static void showGlobalScriptsManager(final MainActivity act) {
         final JSONArray scripts = ProfileStore.loadGlobalScripts(act);
-        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#05130E"));
+        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
         final AlertDialog dlg = new AlertDialog.Builder(act).setView(sv).create();
 
@@ -221,7 +221,7 @@ public class MainDevAndSuperKitHelper {
             final int si = i; JSONObject s = scripts.optJSONObject(i); if (s == null) continue;
             boolean on = s.optBoolean("enabled", true);
             LinearLayout card = new LinearLayout(act); card.setOrientation(LinearLayout.HORIZONTAL); card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setBackground(act.btn3DBox(on ? "#14532D" : "#1E293B", on ? "#0A2B18" : "#0F172A", on ? "#FACC15" : "#475569", 12));
+            card.setBackground(act.btn3DBox(on ? "#1E293B" : "#1E293B", on ? "#111827" : "#0F172A", on ? "#FACC15" : "#475569", 12));
             card.setPadding(dp(act, 10), dp(act, 9), dp(act, 8), dp(act, 9));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, dp(act, 7), 0, 0); card.setLayoutParams(lp);
@@ -262,7 +262,7 @@ public class MainDevAndSuperKitHelper {
     // 🔖 BOOKMARKLETS MANAGER
     public static void showBookmarkletsManager(final MainActivity act) {
         final JSONArray bms = ProfileStore.loadBookmarklets(act);
-        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#05130E"));
+        ScrollView sv = new ScrollView(act); sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
         final AlertDialog dlg = new AlertDialog.Builder(act).setView(sv).create();
         Button bAdd = act.miniBtn("➕ নতুন Bookmarklet (" + bms.length() + ")", "#34FA92", "#00C853", v -> { dlg.dismiss(); editBookmarklet(act, -1); });
@@ -270,7 +270,7 @@ public class MainDevAndSuperKitHelper {
         for (int i = 0; i < bms.length(); i++) {
             final int bi = i; JSONObject bm = bms.optJSONObject(i); if (bm == null) continue;
             LinearLayout card = new LinearLayout(act); card.setOrientation(LinearLayout.HORIZONTAL); card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setBackground(act.btn3DBox("#14532D", "#0A2B18", "#00E676", 12)); card.setPadding(dp(act, 10), dp(act, 9), dp(act, 8), dp(act, 9));
+            card.setBackground(act.btn3DBox("#1E293B", "#111827", "#00E676", 12)); card.setPadding(dp(act, 10), dp(act, 9), dp(act, 8), dp(act, 9));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, dp(act, 7), 0, 0); card.setLayoutParams(lp);
             TextView tv = new TextView(act); tv.setText("🔖 " + bm.optString("name")); tv.setTextColor(Color.WHITE); tv.setTextSize(12f);

@@ -22,8 +22,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.util.ArrayList;
-import java.util.List;
 
 public class BrowserDialogsHelper {
 
@@ -35,7 +33,7 @@ public class BrowserDialogsHelper {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Color.parseColor(tH), Color.parseColor(bH) });
         g.setCornerRadius(dp(act, rad));
         if (strk != null) g.setStroke(dp(act, 1), Color.parseColor(strk));
-        if (Build.VERSION.SDK_INT >= 21) return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#55FFFFFF")), g, null);
+        if (Build.VERSION.SDK_INT >= 21) return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#44FFFFFF")), g, null);
         return g;
     }
 
@@ -55,45 +53,46 @@ public class BrowserDialogsHelper {
         }
 
         ScrollView sv = new ScrollView(act);
-        sv.setBackgroundColor(Color.parseColor("#05130E"));
+        sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
+        lay.setPadding(dp(act, 14), dp(act, 14), dp(act, 14), dp(act, 14));
         final AlertDialog dlg = new AlertDialog.Builder(act).setView(sv).create();
 
         TextView head = new TextView(act);
-        head.setText("📜 ৫০টি ওয়ার্কিং অটোমেশন স্ক্রিপ্ট (৫ ক্যাটাগরি × ১০ কার্ড)");
-        head.setTextColor(Color.parseColor("#FACC15"));
-        head.setTextSize(13f);
+        head.setText("📜 ৫০টি ওয়ার্কিং স্ক্রিপ্ট (৫ ক্যাটাগরি × ১০ কার্ড)");
+        head.setTextColor(Color.parseColor("#F8FAFC"));
+        head.setTextSize(13.5f);
         head.setTypeface(null, Typeface.BOLD);
-        head.setPadding(0, 0, 0, dp(act, 8));
+        head.setPadding(0, 0, 0, dp(act, 10));
         lay.addView(head);
 
         for (int i = 0; i < cats.length(); i++) {
             final JSONObject cat = cats.optJSONObject(i);
             if (cat == null) continue;
             final String title = cat.optString("category", "Category");
-            final String col = cat.optString("color", "#00E676");
+            final String col = cat.optString("color", "#10B981");
             final JSONArray list = cat.optJSONArray("scripts");
 
             LinearLayout card = new LinearLayout(act);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(box3D(act, "#0E2C21", "#081C15", col, 13));
-            card.setPadding(dp(act, 12), dp(act, 11), dp(act, 12), dp(act, 11));
+            card.setBackground(box3D(act, "#161F30", "#111827", col, 14));
+            card.setPadding(dp(act, 13), dp(act, 12), dp(act, 13), dp(act, 12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, 0, dp(act, 8));
+            lp.setMargins(0, 0, 0, dp(act, 9));
             card.setLayoutParams(lp);
 
             TextView t1 = new TextView(act);
             t1.setText(title);
             t1.setTextColor(Color.WHITE);
-            t1.setTextSize(12.5f);
+            t1.setTextSize(12.6f);
             t1.setTypeface(null, Typeface.BOLD);
 
             TextView t2 = new TextView(act);
-            t2.setText("👉 ট্যাপ করো ১০টি রেডি স্ক্রিপ্ট ওপেন করতে");
+            t2.setText("👉 ট্যাপ করো ১০টি ওয়ার্কিং স্ক্রিপ্ট দেখতে");
             t2.setTextColor(Color.parseColor(col));
-            t2.setTextSize(10.5f);
+            t2.setTextSize(10.8f);
+            t2.setPadding(0, dp(3), 0, 0);
 
             card.addView(t1);
             card.addView(t2);
@@ -109,7 +108,7 @@ public class BrowserDialogsHelper {
         bClose.setText("✕ বন্ধ করো");
         bClose.setTextColor(Color.WHITE);
         bClose.setAllCaps(false);
-        bClose.setBackground(box3D(act, "#334155", "#1E293B", null, 11));
+        bClose.setBackground(box3D(act, "#334155", "#1E293B", "#475569", 12));
         bClose.setOnClickListener(v -> dlg.dismiss());
         lay.addView(bClose);
 
@@ -120,35 +119,35 @@ public class BrowserDialogsHelper {
     private static void showCategory10Cards(final BrowserActivity act, String catTitle, String col, final JSONArray list) {
         if (list == null || list.length() == 0) return;
         ScrollView sv = new ScrollView(act);
-        sv.setBackgroundColor(Color.parseColor("#05130E"));
+        sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(dp(act, 11), dp(act, 11), dp(act, 11), dp(act, 11));
+        lay.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
         final AlertDialog dlg = new AlertDialog.Builder(act).setView(sv).create();
 
         TextView head = new TextView(act);
         head.setText(catTitle);
         head.setTextColor(Color.parseColor(col));
-        head.setTextSize(12.5f);
+        head.setTextSize(13f);
         head.setTypeface(null, Typeface.BOLD);
-        head.setPadding(0, 0, 0, dp(act, 8));
+        head.setPadding(0, 0, 0, dp(act, 9));
         lay.addView(head);
 
         for (int i = 0; i < list.length(); i++) {
             final JSONObject sc = list.optJSONObject(i);
             if (sc == null) continue;
             Button b = new Button(act);
-            b.setText("▶ " + sc.optString("name"));
+            b.setText("▶  " + sc.optString("name"));
             b.setTextColor(Color.WHITE);
-            b.setTextSize(11.3f);
+            b.setTextSize(11.6f);
             b.setAllCaps(false);
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             b.setMinHeight(0);
             b.setMinimumHeight(0);
-            b.setPadding(dp(act, 11), dp(act, 10), dp(act, 11), dp(act, 10));
-            b.setBackground(box3D(act, "#0E2C21", "#081C15", col, 11));
+            b.setPadding(dp(act, 12), dp(act, 11), dp(act, 12), dp(act, 11));
+            b.setBackground(box3D(act, "#161F30", "#111827", col, 12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, 0, dp(act, 6));
+            lp.setMargins(0, 0, 0, dp(act, 7));
             b.setLayoutParams(lp);
             b.setOnClickListener(v -> {
                 act.feedback(v);
@@ -160,10 +159,10 @@ public class BrowserDialogsHelper {
 
         Button bBack = new Button(act);
         bBack.setText("◀ সব ক্যাটাগরিতে ফিরে যাও");
-        bBack.setTextColor(Color.BLACK);
+        bBack.setTextColor(Color.parseColor("#0B0F17"));
         bBack.setAllCaps(false);
         bBack.setTypeface(null, Typeface.BOLD);
-        bBack.setBackground(box3D(act, "#FACC15", "#CA8A04", null, 11));
+        bBack.setBackground(box3D(act, "#38BDF8", "#0284C7", null, 12));
         bBack.setOnClickListener(v -> { dlg.dismiss(); show50ScriptsDialog(act); });
         lay.addView(bBack);
 
@@ -171,84 +170,83 @@ public class BrowserDialogsHelper {
         dlg.show();
     }
 
-    // ⋮ FIXED & REORDERED 3D MENU (Important tools TOP, Compact Zoom Bar, NEXT safely at BOTTOM!)
+    // ⋮ MODERN CLEAN 3-DOT MENU (Reload/Data Clear/50 Scripts TOP • Compact Zoom • NEXT Safely at BOTTOM!)
     public static void showPro3DMenu(final BrowserActivity act, final WebView wv) {
         ScrollView sv = new ScrollView(act);
-        sv.setBackgroundColor(Color.parseColor("#05130E"));
+        sv.setBackgroundColor(Color.parseColor("#0B0F17"));
         LinearLayout lay = new LinearLayout(act);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12));
+        lay.setPadding(dp(act, 14), dp(act, 14), dp(act, 14), dp(act, 14));
         final AlertDialog dlg = new AlertDialog.Builder(act).setView(sv).create();
 
-        // 1. TOP PRIORITY: Reload + Deep Wipe (Profile Data Clear)
+        // 1. TOP PRIORITY: Reload + Profile Data Clear
         lay.addView(row2(act,
             cardBtn(act, "↻ রিলোড পেজ", "#F43F5E", "#BE123C", v -> { wv.reload(); dlg.dismiss(); }),
-            cardBtn(act, "🧹 ডাটা ক্লিয়ার", "#DC2626", "#991B1B", v -> { act.deepWipeActiveProfile(); dlg.dismiss(); })
+            cardBtn(act, "🧹 ডাটা ক্লিয়ার", "#E11D48", "#9F1239", v -> { act.deepWipeActiveProfile(); dlg.dismiss(); })
         ));
 
         // 2. TOP PRIORITY: 50 Scripts + Bookmarklets
         lay.addView(row2(act,
-            cardBtn(act, "📜 ৫০ স্ক্রিপ্ট", "#00C853", "#047857", v -> { dlg.dismiss(); show50ScriptsDialog(act); }),
+            cardBtn(act, "📜 ৫০ স্ক্রিপ্ট", "#10B981", "#047857", v -> { dlg.dismiss(); show50ScriptsDialog(act); }),
             cardBtn(act, "🔖 Bookmarklet", "#EC4899", "#9D174D", v -> { dlg.dismiss(); openBookmarklets(act); })
         ));
 
-        // 3. FIXED COMPACT ZOOM BAR (Zero empty space bug!)
+        // 3. COMPACT ZOOM BAR
         LinearLayout zBox = new LinearLayout(act);
         zBox.setOrientation(LinearLayout.VERTICAL);
-        zBox.setBackground(box3D(act, "#0E2C21", "#081C15", "#00E676", 12));
-        zBox.setPadding(dp(act, 10), dp(act, 7), dp(act, 10), dp(act, 8));
+        zBox.setBackground(box3D(act, "#161F30", "#111827", "#38BDF8", 13));
+        zBox.setPadding(dp(act, 11), dp(act, 8), dp(act, 11), dp(act, 9));
         LinearLayout.LayoutParams zlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        zlp.setMargins(0, 0, 0, dp(act, 8));
+        zlp.setMargins(0, 0, 0, dp(act, 9));
         zBox.setLayoutParams(zlp);
 
         final TextView tvZ = new TextView(act);
         tvZ.setText("🔎 জুম লেভেল: " + act.getLiveZoomPct() + "% (ডিফল্ট 85%)");
-        tvZ.setTextColor(Color.parseColor("#FACC15"));
+        tvZ.setTextColor(Color.parseColor("#38BDF8"));
         tvZ.setTextSize(11.5f);
         tvZ.setTypeface(null, Typeface.BOLD);
-        tvZ.setPadding(0, 0, 0, dp(act, 5));
+        tvZ.setPadding(0, 0, 0, dp(act, 6));
 
         LinearLayout zBtns = new LinearLayout(act);
         zBtns.setOrientation(LinearLayout.HORIZONTAL);
         zBtns.addView(zoomPill(act, "−5%", "#1E293B", v -> { act.adjustLiveZoom(-5); tvZ.setText("🔎 জুম লেভেল: " + act.getLiveZoomPct() + "%"); }));
-        zBtns.addView(zoomPill(act, "85% ডিফল্ট", "#059669", v -> { act.setLiveZoom(85); tvZ.setText("🔎 জুম লেভেল: 85%"); }));
-        zBtns.addView(zoomPill(act, "100%", "#475569", v -> { act.setLiveZoom(100); tvZ.setText("🔎 জুম লেভেল: 100%"); }));
+        zBtns.addView(zoomPill(act, "85%", "#10B981", v -> { act.setLiveZoom(85); tvZ.setText("🔎 জুম লেভেল: 85%"); }));
+        zBtns.addView(zoomPill(act, "100%", "#334155", v -> { act.setLiveZoom(100); tvZ.setText("🔎 জুম লেভেল: 100%"); }));
         zBtns.addView(zoomPill(act, "+5%", "#0284C7", v -> { act.adjustLiveZoom(5); tvZ.setText("🔎 জুম লেভেল: " + act.getLiveZoomPct() + "%"); }));
-        zBox.addView(tvZ);
-        zBox.addView(zBtns);
+        zBox.addView(tvZ); zBox.addView(zBtns);
         lay.addView(zBox);
 
         // 4. CORE TOOLS GRID
         lay.addView(row2(act,
-            cardBtn(act, "🔄 খোলা প্রোফাইল (" + ActiveSessionRegistry.count() + ")", "#0EA5E9", "#0369A1", v -> { dlg.dismiss(); act.showActiveProfilesSwitcher(); }),
+            cardBtn(act, "🔄 খোলা (" + ActiveSessionRegistry.count() + "/" + ActiveSessionRegistry.getMaxOpenLimit(act) + ")", "#0EA5E9", "#0369A1", v -> { dlg.dismiss(); act.showActiveProfilesSwitcher(); }),
             cardBtn(act, "🎭 ফ্রেশ রিয়েল UA", "#8B5CF6", "#5B21B6", v -> { act.rotateActiveUa(); dlg.dismiss(); })
         ));
         lay.addView(row2(act,
-            cardBtn(act, "🎬 Card Studio", "#A855F7", "#6B21A8", v -> { act.launchCardStudio(); dlg.dismiss(); }),
-            cardBtn(act, "📥 ডাইরেক্ট MP4", "#0284C7", "#075985", v -> { dlg.dismiss(); act.evalActiveJs("if(window.__b30Sniff)window.__b30Sniff.openDirectMediaSheet();"); })
+            cardBtn(act, "🎬 Card Studio", "#7C3AED", "#5B21B6", v -> { act.launchCardStudio(); dlg.dismiss(); }),
+            cardBtn(act, "📥 Exact MP4 (3)", "#0284C7", "#075985", v -> { dlg.dismiss(); act.evalActiveJs("if(window.__b30Sniff)window.__b30Sniff.openCurrentTweetMediaSheet();"); })
         ));
         lay.addView(row2(act,
-            cardBtn(act, "📧 Temp Mail", "#10B981", "#047857", v -> { dlg.dismiss(); openQuickTempMail(act); }),
-            cardBtn(act, "🔗 Shortener", "#F59E0B", "#B45309", v -> { dlg.dismiss(); openQuickShortener(act); })
+            cardBtn(act, "📧 Temp Mail", "#059669", "#047857", v -> { dlg.dismiss(); openQuickTempMail(act); }),
+            cardBtn(act, "🔗 Shortener", "#D97706", "#B45309", v -> { dlg.dismiss(); openQuickShortener(act); })
         ));
         lay.addView(row2(act,
             cardBtn(act, "🔎 Redirect চেক", "#0D9488", "#115E59", v -> { dlg.dismiss(); openQuickRedirectTest(act); }),
             cardBtn(act, "⚡ Auto Speed", "#EA580C", "#9A3412", v -> { dlg.dismiss(); showAutoSpeedDialog(act); })
         ));
         lay.addView(row2(act,
-            cardBtn(act, "🤖 AI Studio", "#7C3AED", "#4C1D95", v -> { dlg.dismiss(); act.startActivity(new Intent(act, AiWebActivity.class)); }),
-            cardBtn(act, "🧰 Quick Kit", "#D97706", "#92400E", v -> { dlg.dismiss(); showQuickSuperKitDialog(act); })
+            cardBtn(act, "🤖 AI Studio", "#6366F1", "#4338CA", v -> { dlg.dismiss(); act.startActivity(new Intent(act, AiWebActivity.class)); }),
+            cardBtn(act, "🧰 Quick Kit", "#B45309", "#78350F", v -> { dlg.dismiss(); showQuickSuperKitDialog(act); })
         ));
         lay.addView(row2(act,
-            cardBtn(act, act.isForceDark() ? "☀️ ডে মোড" : "🌙 নাইট মোড", "#6366F1", "#3730A3", v -> { act.toggleForceDark(); dlg.dismiss(); }),
+            cardBtn(act, act.isForceDark() ? "☀️ ডে মোড" : "🌙 নাইট মোড", "#4F46E5", "#3730A3", v -> { act.toggleForceDark(); dlg.dismiss(); }),
             cardBtn(act, act.isDesktopMode() ? "📱 মোবাইল UA" : "🖥️ ডেস্কটপ UA", "#475569", "#1E293B", v -> { act.toggleDesktopMode(); dlg.dismiss(); })
         ));
         lay.addView(row2(act,
-            cardBtn(act, "▶ ফরোয়ার্ড", "#06B6D4", "#0E7490", v -> { if (wv.canGoForward()) wv.goForward(); dlg.dismiss(); }),
+            cardBtn(act, "▶ ফরোয়ার্ড", "#0891B2", "#155E75", v -> { if (wv.canGoForward()) wv.goForward(); dlg.dismiss(); }),
             cardBtn(act, "🕒 হিস্ট্রি", "#334155", "#1E293B", v -> { dlg.dismiss(); showHistory(act); })
         ));
 
-        // 5. SAFELY AT THE VERY BOTTOM: NEXT ID & BAN COMEBACK (No accidental clicks!)
+        // 5. SAFELY AT THE VERY BOTTOM: NEXT ID & BAN COMEBACK
         lay.addView(row2(act,
             cardBtn(act, "⚡ NEXT ID (পরের)", "#059669", "#065F46", v -> { dlg.dismiss(); act.turboNextProfile(false); }),
             cardBtn(act, "🔥 BAN COMEBACK", "#D97706", "#9A3412", v -> { dlg.dismiss(); act.turboNextProfile(true); })
@@ -257,12 +255,11 @@ public class BrowserDialogsHelper {
         Button bClose = new Button(act);
         bClose.setText("✕ মেনু বন্ধ করো");
         bClose.setTextColor(Color.WHITE);
-        bClose.setTextSize(11.5f);
+        bClose.setTextSize(11.8f);
         bClose.setAllCaps(false);
-        bClose.setMinHeight(0);
-        bClose.setMinimumHeight(0);
-        bClose.setPadding(dp(act, 8), dp(act, 9), dp(act, 8), dp(act, 9));
-        bClose.setBackground(box3D(act, "#334155", "#1E293B", null, 11));
+        bClose.setMinHeight(0); bClose.setMinimumHeight(0);
+        bClose.setPadding(dp(act, 8), dp(act, 10), dp(act, 8), dp(act, 10));
+        bClose.setBackground(box3D(act, "#334155", "#1E293B", "#475569", 12));
         bClose.setOnClickListener(v -> dlg.dismiss());
         lay.addView(bClose);
 
@@ -272,9 +269,9 @@ public class BrowserDialogsHelper {
 
     private static Button zoomPill(BrowserActivity act, String txt, String hex, View.OnClickListener click) {
         Button b = new Button(act);
-        b.setText(txt); b.setTextColor(Color.WHITE); b.setTextSize(10.5f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-        b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(act, 6), dp(act, 7), dp(act, 6), dp(act, 7));
-        b.setBackground(box3D(act, hex, hex, "#44FFFFFF", 9));
+        b.setText(txt); b.setTextColor(Color.WHITE); b.setTextSize(10.8f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+        b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(act, 6), dp(act, 8), dp(act, 6), dp(act, 8));
+        b.setBackground(box3D(act, hex, hex, "#33FFFFFF", 9));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(act, 2), 0, dp(act, 2), 0);
         b.setLayoutParams(lp);
@@ -286,7 +283,7 @@ public class BrowserDialogsHelper {
         LinearLayout row = new LinearLayout(act);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(act, 7));
+        lp.setMargins(0, 0, 0, dp(act, 8));
         row.setLayoutParams(lp);
         row.addView(l); row.addView(r);
         return row;
@@ -295,8 +292,8 @@ public class BrowserDialogsHelper {
     private static Button cardBtn(BrowserActivity act, String lbl, String tH, String bH, View.OnClickListener click) {
         Button b = new Button(act);
         b.setText(lbl); b.setTextColor(Color.WHITE); b.setTextSize(11.3f); b.setTypeface(null, Typeface.BOLD); b.setAllCaps(false);
-        b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(act, 8), dp(act, 10), dp(act, 8), dp(act, 10));
-        b.setBackground(box3D(act, tH, bH, "#44FFFFFF", 12));
+        b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(act, 8), dp(act, 11), dp(act, 8), dp(act, 11));
+        b.setBackground(box3D(act, tH, bH, "#33FFFFFF", 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(act, 3), 0, dp(act, 3), 0);
         b.setLayoutParams(lp);
@@ -310,8 +307,8 @@ public class BrowserDialogsHelper {
         String[] opts = {
             "🐢 SAFE Mode (২.৫–৫ সেকেন্ড হিউম্যান ডিলে)",
             "⚡ FAST Mode (০.৮–১.৮ সেকেন্ড দ্রুত কাজ)",
-            "🔥 TURBO Mode (০.২৫–০.৬ সেকেন্ড — আইডি ব্যানের আগেই ফাস্ট!)",
-            (poc ? "🛡️ Pause-on-Challenge: ON (ক্যাপচা দেখলে থামবে)" : "⚠️ Pause-on-Challenge: OFF")
+            "🔥 TURBO Mode (০.২৫–০.৬ সেকেন্ড — ব্যানের আগেই ফাস্ট!)",
+            (poc ? "🛡️ Pause-on-Challenge: ON" : "⚠️ Pause-on-Challenge: OFF")
         };
         new AlertDialog.Builder(act).setTitle("⚡ অটোমেশন স্পিড (" + cur + ")").setItems(opts, (d, w) -> {
             if (w == 0) act.setAutoSpeedMode("SAFE");
@@ -358,10 +355,13 @@ public class BrowserDialogsHelper {
         new AlertDialog.Builder(act).setTitle("🍪 কুকি ভল্ট (" + live.optInt("count", 0) + ")")
             .setView(sv)
             .setPositiveButton("ইমপোর্ট ও X লগইন 🚀", (d, w) -> {
-                int c = CookieVaultEngine.importCookiesToLiveManager(et.getText().toString().trim());
-                CookieVaultEngine.snapshotProfileCookies(act, pid);
-                if (c > 0) act.loadActiveUrl("https://x.com/home");
-                Toast.makeText(act, c > 0 ? ("🍪 " + c + "টি কুকি ইমপোর্ট সফল ✅ (ইউজারনেম অটো ফেচ হবে!)") : "⚠️ সঠিক ফরম্যাট দাও!", Toast.LENGTH_SHORT).show();
+                final String rawIn = et.getText().toString().trim();
+                if (rawIn.isEmpty()) { Toast.makeText(act, "⚠️ কুকি বা টোকেন খালি!", Toast.LENGTH_SHORT).show(); return; }
+                CookieVaultEngine.restoreProfileCookiesAsync(act, pid, rawIn, () -> act.runOnUiThread(() -> {
+                    CookieVaultEngine.snapshotProfileCookies(act, pid);
+                    act.loadActiveUrl("https://x.com/home");
+                    Toast.makeText(act, "🍪 লগইন সফল ✅ (@username অটো ফেচ হবে!)", Toast.LENGTH_SHORT).show();
+                }));
             })
             .setNegativeButton("বন্ধ", null).show();
     }
@@ -372,8 +372,7 @@ public class BrowserDialogsHelper {
             final String mail = AllInOneTools.generateTempMail().optString("email", "");
             act.runOnUiThread(() -> {
                 act.copyClip("Temp Mail", mail);
-                new AlertDialog.Builder(act).setTitle("📧 ইন-অ্যাপ Temp Mail")
-                    .setMessage("ইমেইল (অটো কপি হয়েছে):\n" + mail)
+                new AlertDialog.Builder(act).setTitle("📧 ইন-অ্যাপ Temp Mail").setMessage("ইমেইল (অটো কপি হয়েছে):\n" + mail)
                     .setPositiveButton("📥 OTP ইনবক্স চেক", (d, w) -> checkTempMailLoop(act, mail))
                     .setNegativeButton("বন্ধ", null).show();
             });

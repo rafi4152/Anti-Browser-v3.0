@@ -108,7 +108,7 @@ public class ProfileStore {
                 o.put("name", (folder.toLowerCase().contains("face") ? "FB-" : "X-30-#") + serial);
                 o.put("folder", folder.isEmpty() ? "Twitter All Account" : folder);
                 o.put("tag", "");
-                o.put("start_url", folder.toLowerCase().contains("face") ? "https://m.facebook.com/" : "https://x.com/");
+                o.put("start_url", folder.toLowerCase().contains("face") ? "https://m.facebook.com/" : DevConfigStore.getDefaultStartUrl(c));
             }
         } catch (Exception ignored) {}
         return o;
@@ -139,7 +139,7 @@ public class ProfileStore {
             try {
                 a.put(new JSONObject().put("title", "📢 X Ads").put("url", "https://ads.x.com/"));
                 a.put(new JSONObject().put("title", "𝕏 Home").put("url", "https://x.com/home"));
-                a.put(new JSONObject().put("title", "✍️ Post").put("url", "https://x.com/compose/post"));
+                a.put(new JSONObject().put("title", "👤 Profile").put("url", "https://x.com/i/profile"));
                 a.put(new JSONObject().put("title", "🦆 Duck.ai").put("url", "https://duck.ai/"));
                 a.put(new JSONObject().put("title", "🔍 PixelScan").put("url", "https://pixelscan.net/"));
                 a.put(new JSONObject().put("title", "🛡️ BrowserScan").put("url", "https://www.browserscan.net/"));

@@ -70,8 +70,11 @@ public class BrowserActivity extends Activity {
     private LinearLayout tabStrip, shortcutStrip;
     private ProgressBar progressBar;
     private EditText etUrl;
+    private TextView tvProfTag;
     private SharedPreferences sp;
     private JSONObject profile;
+    private String activeLoadedPid = "";
+    private volatile boolean sessionRestored = false;
     private int currentProfileIdx = 0;
 
     private List<WebView> tabs = new ArrayList<>();
@@ -107,7 +110,7 @@ public class BrowserActivity extends Activity {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Color.parseColor(tH), Color.parseColor(bH) });
         g.setCornerRadius(dp(rad));
         if (strk != null) g.setStroke(dp(1), Color.parseColor(strk));
-        if (Build.VERSION.SDK_INT >= 21) return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#55FFFFFF")), g, null);
+        if (Build.VERSION.SDK_INT >= 21) return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#44FFFFFF")), g, null);
         return g;
     }
 
@@ -146,10 +149,14 @@ public class BrowserActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (profile != null && DevConfigStore.isAutoSnapshot(this)) {
-            CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
-        }
+        safeSnapshotCurrent();
         loadProfileFromIntent(intent);
+    }
+
+    private void safeSnapshotCurrent() {
+        if (sessionRestored && profile != null && !activeLoadedPid.isEmpty() && activeLoadedPid.equals(profile.optString("id")) && DevConfigStore.isAutoSnapshot(this)) {
+            CookieVaultEngine.snapshotProfileCookies(this, activeLoadedPid);
+        }
     }
 
     public void showActiveProfilesSwitcher() {
@@ -165,7 +172,7 @@ public class BrowserActivity extends Activity {
             .setTitle("🔄 খোলা প্রোফাইল সুইচার (" + running.size() + "/" + ActiveSessionRegistry.getMaxOpenLimit(this) + ")")
             .setItems(labels, (d, w) -> {
                 JSONObject target = running.get(w);
-                if (profile != null && DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
+                safeSnapshotCurrent();
                 Intent fake = new Intent();
                 fake.putExtra("profile_json", target.toString());
                 loadProfileFromIntent(fake);
@@ -173,7 +180,10 @@ public class BrowserActivity extends Activity {
             .setNegativeButton("বন্ধ", null).show();
     }
 
+    // FIXED v3.1: STRICT ASYNC WIPE -> RESTORE -> LOAD! Completely prevents Profile #1 cookies from bleeding into Profile #2!
     private void loadProfileFromIntent(Intent intent) {
+        sessionRestored = false;
+        sniffedMp4.clear();
         try {
             currentProfileIdx = intent.getIntExtra("profile_idx", 0);
             String raw = intent.getStringExtra("profile_json");
@@ -182,16 +192,32 @@ public class BrowserActivity extends Activity {
             liveZoomPct = profile.has("zoom_pct") ? profile.optInt("zoom_pct", DevConfigStore.getDefaultZoomPct(this)) : DevConfigStore.getDefaultZoomPct(this);
         } catch (Exception e) { profile = new JSONObject(); }
 
+        final String targetPid = profile.optString("id", "def");
+        activeLoadedPid = targetPid;
         ActiveSessionRegistry.markOpened(this, profile);
         setTaskDescription(new ActivityManager.TaskDescription("⚡ " + profile.optString("name", "Profile") + " • 3.0"));
-        CookieVaultEngine.restoreProfileCookies(this, profile.optString("id"), profile.optString("cookies_header", ""));
+        if (tvProfTag != null) {
+            String u = profile.optString("x_user", "");
+            tvProfTag.setText("⚡ " + profile.optString("name", "Profile") + (u.isEmpty() ? "" : (" • @" + u)));
+        }
+
+        for (WebView w : tabs) {
+            try { w.stopLoading(); w.clearCache(true); w.clearFormData(); w.destroy(); } catch (Exception ignored) {}
+        }
+        tabs.clear(); tabTitles.clear(); tabUrls.clear();
+        webContainer.removeAllViews();
+
         applyProxy(profile.optString("proxy", ""));
         renderShortcuts();
 
-        for (WebView w : tabs) { try { w.destroy(); } catch (Exception ignored) {} }
-        tabs.clear(); tabTitles.clear(); tabUrls.clear();
-        String u = profile.optString("start_url", "https://x.com/");
-        createNewTab("Home", u.isEmpty() ? "https://x.com/" : u, true);
+        final String fallbackHeader = profile.optString("cookies_header", "");
+        final String startUrl = profile.optString("start_url", DevConfigStore.getDefaultStartUrl(this));
+
+        CookieVaultEngine.restoreProfileCookiesAsync(this, targetPid, fallbackHeader, () -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || !targetPid.equals(activeLoadedPid)) return;
+            sessionRestored = true;
+            createNewTab("Home", startUrl.isEmpty() ? "https://x.com/" : startUrl, true);
+        }));
     }
 
     private void applyProxy(String px) {
@@ -233,7 +259,7 @@ public class BrowserActivity extends Activity {
         String ua = desktopMode ? FingerprintDatabase.pickRandomDesktopUA(this) : FingerprintDatabase.pickRandomMobileUA(this);
         tabs.get(activeIdx).getSettings().setUserAgentString(ua);
         tabs.get(activeIdx).reload();
-        Toast.makeText(this, "🎭 ফ্রেশ Chrome UA সেট হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "🎭 ফ্রেশ রিয়েল Chrome UA সেট হয়েছে ✅", Toast.LENGTH_SHORT).show();
     }
 
     public void toggleForceDark() {
@@ -250,14 +276,22 @@ public class BrowserActivity extends Activity {
     }
 
     public void deepWipeActiveProfile() {
-        CookieVaultEngine.wipeGlobalWebViewState();
-        if (!tabs.isEmpty()) {
-            WebView w = tabs.get(activeIdx);
-            w.clearCache(true);
-            w.getSettings().setUserAgentString(FingerprintDatabase.pickRandomMobileUA(this));
-            w.loadUrl("https://x.com/");
-        }
-        Toast.makeText(this, "🧹 Deep Wipe + Fresh UA সম্পন্ন ✅", Toast.LENGTH_SHORT).show();
+        final String pid = profile != null ? profile.optString("id", "") : "";
+        CookieVaultEngine.clearProfileVaultFile(this, pid);
+        try {
+            JSONObject clr = new JSONObject().put("auth_token", "").put("cookies_header", "").put("cookies_json", "[]").put("x_user", "");
+            ProfileStore.updateProfileFields(this, pid, clr);
+            if (profile != null) { profile.put("auth_token", ""); profile.put("cookies_header", ""); profile.put("x_user", ""); }
+        } catch (Exception ignored) {}
+        CookieVaultEngine.restoreProfileCookiesAsync(this, pid, "", () -> runOnUiThread(() -> {
+            if (!tabs.isEmpty()) {
+                WebView w = tabs.get(activeIdx);
+                w.clearCache(true);
+                w.getSettings().setUserAgentString(FingerprintDatabase.pickRandomMobileUA(this));
+                w.loadUrl("https://x.com/");
+            }
+            Toast.makeText(this, "🧹 এই প্রোফাইলের সব ডাটা ও কুকি ক্লিয়ার হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        }));
     }
 
     public void setAutoSpeedMode(String mode) {
@@ -285,7 +319,7 @@ public class BrowserActivity extends Activity {
             ProfileStore.updateProfileById(this, pid, "x_status", "SUSPENDED", "SUSPENDED");
             Toast.makeText(this, BarakahHudEngine.triggerBanComeback(this), Toast.LENGTH_LONG).show();
         } else {
-            if (DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, pid);
+            safeSnapshotCurrent();
             Toast.makeText(this, BarakahHudEngine.awardAction(this, 40, "NEXT ID TURBO"), Toast.LENGTH_SHORT).show();
         }
         JSONArray all = ProfileStore.loadProfiles(this);
@@ -297,6 +331,16 @@ public class BrowserActivity extends Activity {
             fake.putExtra("profile_json", all.getJSONObject(nextIdx).toString());
             loadProfileFromIntent(fake);
         } catch (Exception e) { finish(); }
+    }
+
+    private void syncUrlBar(final String u) {
+        if (u == null || u.isEmpty() || u.startsWith("javascript:") || u.equals("about:blank")) return;
+        runOnUiThread(() -> {
+            if (activeIdx >= 0 && activeIdx < tabUrls.size()) tabUrls.set(activeIdx, u);
+            if (etUrl != null && !etUrl.hasFocus()) {
+                etUrl.setText(u);
+            }
+        });
     }
 
     private void buildBrowserUI() {
@@ -314,33 +358,44 @@ public class BrowserActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
-        top.setPadding(dp(8), dp(6), dp(8), dp(4));
+        top.setPadding(dp(8), dp(6), dp(8), dp(5));
 
+        // Slim Active Profile Status Strip (shows profile name & live @user!)
+        tvProfTag = new TextView(this);
+        tvProfTag.setText("⚡ Anti Brsr 3.0");
+        tvProfTag.setTextColor(Color.parseColor("#38BDF8"));
+        tvProfTag.setTextSize(10.5f);
+        tvProfTag.setTypeface(null, Typeface.BOLD);
+        tvProfTag.setSingleLine(true);
+        tvProfTag.setPadding(dp(3), 0, dp(3), dp(4));
+        tvProfTag.setOnClickListener(v -> showActiveProfilesSwitcher());
+
+        // WIDER & TALLER URL BOX (User requested bigger link box!)
         LinearLayout urlRow = new LinearLayout(this);
         urlRow.setOrientation(LinearLayout.HORIZONTAL);
         urlRow.setGravity(Gravity.CENTER_VERTICAL);
 
         etUrl = new EditText(this);
         etUrl.setHint("সার্চ করো বা ওয়েবসাইট লিংক লেখো...");
-        etUrl.setTextColor(Color.WHITE);
+        etUrl.setTextColor(Color.parseColor("#F8FAFC"));
         etUrl.setHintTextColor(Color.parseColor("#94A3B8"));
-        etUrl.setTextSize(12.5f);
+        etUrl.setTextSize(13.5f);
         etUrl.setSingleLine(true);
+        etUrl.setSelectAllOnFocus(true);
         etUrl.setImeOptions(EditorInfo.IME_ACTION_GO);
-        etUrl.setBackground(btn3DBox("#0E2C21", "#05130E", "#14532D", 11));
-        etUrl.setPadding(dp(10), dp(6), dp(10), dp(6));
+        etUrl.setBackground(btn3DBox("#1B2536", "#111827", "#38BDF8", 12));
+        etUrl.setPadding(dp(12), dp(11), dp(12), dp(11));
         etUrl.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         Button bGo = new Button(this);
         bGo.setText("Go");
-        bGo.setTextColor(Color.BLACK);
-        bGo.setTextSize(11.5f);
+        bGo.setTextColor(Color.parseColor("#0B0F17"));
+        bGo.setTextSize(12f);
         bGo.setTypeface(null, Typeface.BOLD);
         bGo.setAllCaps(false);
-        bGo.setMinHeight(0);
-        bGo.setMinimumHeight(0);
-        bGo.setPadding(dp(11), dp(6), dp(11), dp(6));
-        bGo.setBackground(btn3DBox("#FACC15", "#CA8A04", null, 11));
+        bGo.setMinHeight(0); bGo.setMinimumHeight(0);
+        bGo.setPadding(dp(11), dp(10), dp(11), dp(10));
+        bGo.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 11));
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         glp.setMargins(dp(5), 0, dp(4), 0);
         bGo.setLayoutParams(glp);
@@ -348,11 +403,10 @@ public class BrowserActivity extends Activity {
         Button bMenu = new Button(this);
         bMenu.setText("⋮");
         bMenu.setTextColor(Color.WHITE);
-        bMenu.setTextSize(17);
-        bMenu.setMinHeight(0);
-        bMenu.setMinimumHeight(0);
-        bMenu.setPadding(dp(9), dp(4), dp(9), dp(4));
-        bMenu.setBackground(btn3DBox("#14532D", "#0A2B18", "#00E676", 11));
+        bMenu.setTextSize(18);
+        bMenu.setMinHeight(0); bMenu.setMinimumHeight(0);
+        bMenu.setPadding(dp(10), dp(7), dp(10), dp(7));
+        bMenu.setBackground(btn3DBox("#1E293B", "#0F172A", "#38BDF8", 11));
         urlRow.addView(etUrl); urlRow.addView(bGo); urlRow.addView(bMenu);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -361,7 +415,7 @@ public class BrowserActivity extends Activity {
 
         HorizontalScrollView sScr = new HorizontalScrollView(this);
         sScr.setHorizontalScrollBarEnabled(false);
-        sScr.setPadding(0, dp(4), 0, dp(2));
+        sScr.setPadding(0, dp(5), 0, dp(2));
         sScr.setVisibility(DevConfigStore.isShortcutsVisible(this) ? View.VISIBLE : View.GONE);
         shortcutStrip = new LinearLayout(this);
         shortcutStrip.setOrientation(LinearLayout.HORIZONTAL);
@@ -374,7 +428,7 @@ public class BrowserActivity extends Activity {
         tabStrip.setOrientation(LinearLayout.HORIZONTAL);
         tScr.addView(tabStrip);
 
-        top.addView(urlRow); top.addView(progressBar); top.addView(sScr); top.addView(tScr);
+        top.addView(tvProfTag); top.addView(urlRow); top.addView(progressBar); top.addView(sScr); top.addView(tScr);
 
         webContainer = new FrameLayout(this);
         webContainer.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -382,25 +436,25 @@ public class BrowserActivity extends Activity {
         LinearLayout bot = new LinearLayout(this);
         bot.setOrientation(LinearLayout.HORIZONTAL);
         bot.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
-        bot.setPadding(dp(5), dp(5), dp(5), dp(6));
-        bot.addView(botBtn("◀", "#14532D", "#0A2B18", Color.WHITE, 0.62f, v -> { if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) tabs.get(activeIdx).goBack(); }));
-        bot.addView(botBtn("🏠", "#1A3A2E", "#0C2119", Color.parseColor("#00E676"), 0.68f, v -> { if (DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id")); finish(); }));
-        bot.addView(botBtn("🎬 X Video Card", "#A855F7", "#6B21A8", Color.WHITE, 1.75f, v -> launchCardStudio()));
-        bot.addView(botBtn("🍪ভল্ট", "#14532D", "#0A2B18", Color.parseColor("#FACC15"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
-        bot.addView(botBtn("📜50স্ক্রিপ্ট", "#00E676", "#059669", Color.BLACK, 1.15f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
+        bot.setPadding(dp(5), dp(6), dp(5), dp(7));
+        bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.62f, v -> { if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) tabs.get(activeIdx).goBack(); }));
+        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> { safeSnapshotCurrent(); finish(); }));
+        bot.addView(botBtn("🎬 X Video Card", "#8B5CF6", "#6D28D9", Color.WHITE, 1.72f, v -> launchCardStudio()));
+        bot.addView(botBtn("🍪ভল্ট", "#1E293B", "#0F172A", Color.parseColor("#F59E0B"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
+        bot.addView(botBtn("📜50স্ক্রিপ্ট", "#10B981", "#059669", Color.parseColor("#0B0F17"), 1.18f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
 
         root.addView(top); root.addView(webContainer); root.addView(bot);
         setContentView(root);
-        bGo.setOnClickListener(v -> { feedback(v); navigateSmart(etUrl.getText().toString().trim()); });
+        bGo.setOnClickListener(v -> { feedback(v); etUrl.clearFocus(); navigateSmart(etUrl.getText().toString().trim()); });
         etUrl.setOnEditorActionListener((v, a, e) -> { bGo.performClick(); return true; });
         bMenu.setOnClickListener(v -> { feedback(v); if (!tabs.isEmpty()) BrowserDialogsHelper.showPro3DMenu(this, tabs.get(activeIdx)); });
     }
 
     private Button botBtn(String t, String tH, String bH, int tc, float w, View.OnClickListener click) {
         Button b = new Button(this);
-        b.setText(t); b.setTextColor(tc); b.setTextSize(10.5f); b.setTypeface(null, Typeface.BOLD);
-        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(8), dp(2), dp(8));
-        b.setBackground(btn3DBox(tH, bH, "#14532D", 10));
+        b.setText(t); b.setTextColor(tc); b.setTextSize(10.6f); b.setTypeface(null, Typeface.BOLD);
+        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(9), dp(2), dp(9));
+        b.setBackground(btn3DBox(tH, bH, "#263349", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w);
         lp.setMargins(dp(2), 0, dp(2), 0);
         b.setLayoutParams(lp);
@@ -449,6 +503,14 @@ public class BrowserActivity extends Activity {
                 String u = r.getUrl().toString();
                 return u.startsWith("intent://") || u.startsWith("twitter://") || u.startsWith("fb://");
             }
+            @Override public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                int i = tabs.indexOf(view);
+                if (i >= 0 && url != null && url.startsWith("http")) {
+                    tabUrls.set(i, url);
+                    if (i == activeIdx) syncUrlBar(url);
+                }
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String raw = r.getUrl().toString(), low = raw.toLowerCase();
                 if (adBlockLocal) {
@@ -459,7 +521,7 @@ public class BrowserActivity extends Activity {
                 if (MediaDownloadEngine.isPlayableDirectMedia(raw)) {
                     if (!sniffedMp4.contains(raw)) {
                         sniffedMp4.add(0, raw);
-                        if (sniffedMp4.size() > 25) sniffedMp4.remove(sniffedMp4.size() - 1);
+                        if (sniffedMp4.size() > 12) sniffedMp4.remove(sniffedMp4.size() - 1);
                     }
                 }
                 return super.shouldInterceptRequest(v, r);
@@ -467,15 +529,14 @@ public class BrowserActivity extends Activity {
             @Override public void onPageStarted(WebView v, String u, Bitmap fav) {
                 if (u != null && u.startsWith("javascript:")) return;
                 int i = tabs.indexOf(v); if (i >= 0) tabUrls.set(i, u);
-                if (i == activeIdx) { etUrl.setText(u); progressBar.setProgress(20); }
+                if (i == activeIdx) { syncUrlBar(u); progressBar.setProgress(20); }
                 v.evaluateJavascript(StealthInjector.buildStealthJs(getApplicationContext(), profile), null);
             }
             @Override public void onPageFinished(WebView v, String u) {
-                if (tabs.indexOf(v) == activeIdx) progressBar.setProgress(0);
-                // Apply default 85% (or customized) Zoom cleanly!
+                if (tabs.indexOf(v) == activeIdx) { progressBar.setProgress(0); syncUrlBar(u); }
                 v.evaluateJavascript(StealthInjector.buildZoomCssJs(liveZoomPct), null);
-                if (DevConfigStore.isAutoSnapshot(getApplicationContext()) && u != null && (u.contains("x.com") || u.contains("twitter.com"))) {
-                    CookieVaultEngine.snapshotProfileCookies(getApplicationContext(), profile.optString("id"));
+                if (sessionRestored && u != null && (u.contains("x.com") || u.contains("twitter.com"))) {
+                    safeSnapshotCurrent();
                 }
                 if (forceDarkLocal) {
                     v.evaluateJavascript("(function(){if(!document.getElementById('_b30_dk')){let s=document.createElement('style');s.id='_b30_dk';s.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important;}img,video,canvas{filter:invert(1) hue-rotate(180deg)!important;}';(document.head||document.documentElement).appendChild(s);}})();", null);
@@ -547,20 +608,32 @@ public class BrowserActivity extends Activity {
         JSONArray bms = ProfileStore.loadBookmarks(this);
         for (int i = 0; i < bms.length(); i++) {
             final JSONObject o = bms.optJSONObject(i); if (o == null) continue;
+            final String title = o.optString("title");
+            final String targetUrl = o.optString("url");
             Button b = new Button(this);
-            b.setText(o.optString("title")); b.setTextColor(Color.WHITE); b.setTextSize(10f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(8), dp(4), dp(8), dp(4));
-            b.setBackground(btn3DBox("#14532D", "#0A2B18", "#00E676", 12));
+            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(10.2f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(9), dp(5), dp(9), dp(5));
+            b.setBackground(btn3DBox("#1E293B", "#111827", "#38BDF8", 12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, dp(5), 0);
             b.setLayoutParams(lp);
-            b.setOnClickListener(v -> { feedback(v); navigateSmart(o.optString("url")); });
+            b.setOnClickListener(v -> {
+                feedback(v);
+                // Smart 👤 Profile shortcut: opens exact logged-in @username or clicks X's native Profile Nav link!
+                if (targetUrl.contains("/i/profile") || title.contains("Profile")) {
+                    String u = profile != null ? profile.optString("x_user", "").trim() : "";
+                    if (!u.isEmpty()) navigateSmart("https://x.com/" + u);
+                    else evalActiveJs("(function(){let p=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]');if(p)p.click();else location.href='https://x.com/i/profile';})();");
+                } else {
+                    navigateSmart(targetUrl);
+                }
+            });
             shortcutStrip.addView(b);
         }
         Button add = new Button(this);
-        add.setText("＋সেভ"); add.setTextColor(Color.BLACK); add.setTextSize(10f); add.setAllCaps(false); add.setTypeface(null, Typeface.BOLD);
-        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(8), dp(4), dp(8), dp(4));
-        add.setBackground(btn3DBox("#FACC15", "#CA8A04", null, 12));
+        add.setText("＋সেভ"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(10.2f); add.setAllCaps(false); add.setTypeface(null, Typeface.BOLD);
+        add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(9), dp(5), dp(9), dp(5));
+        add.setBackground(btn3DBox("#F59E0B", "#D97706", null, 12));
         add.setOnClickListener(v -> {
             if (tabs.isEmpty()) return;
             try {
@@ -579,7 +652,7 @@ public class BrowserActivity extends Activity {
         activeIdx = idx;
         webContainer.removeAllViews();
         webContainer.addView(tabs.get(activeIdx));
-        etUrl.setText(tabUrls.get(activeIdx));
+        syncUrlBar(tabUrls.get(activeIdx));
         renderTabs();
     }
 
@@ -597,7 +670,7 @@ public class BrowserActivity extends Activity {
             final int ti = i; boolean act = (i == activeIdx);
             LinearLayout pill = new LinearLayout(this);
             pill.setOrientation(LinearLayout.HORIZONTAL);
-            pill.setBackground(btn3DBox(act ? "#14532D" : "#0A1F17", act ? "#0A2B18" : "#05130E", act ? "#FACC15" : "#14532D", 9));
+            pill.setBackground(btn3DBox(act ? "#1B2536" : "#111827", act ? "#161F30" : "#0B0F17", act ? "#38BDF8" : "#263349", 9));
             pill.setPadding(dp(9), dp(4), dp(7), dp(4));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, dp(5), 0);
@@ -606,14 +679,14 @@ public class BrowserActivity extends Activity {
             t.setText(tabTitles.get(i)); t.setTextColor(act ? Color.WHITE : Color.parseColor("#94A3B8")); t.setTextSize(10.5f);
             t.setOnClickListener(v -> switchTab(ti));
             TextView x = new TextView(this);
-            x.setText("  ✕"); x.setTextColor(Color.parseColor("#EF4444")); x.setTextSize(10.5f);
+            x.setText("  ✕"); x.setTextColor(Color.parseColor("#F43F5E")); x.setTextSize(10.5f);
             x.setOnClickListener(v -> closeTab(ti));
             pill.addView(t); pill.addView(x); tabStrip.addView(pill);
         }
         Button add = new Button(this);
-        add.setText("+"); add.setTextColor(Color.BLACK); add.setTextSize(12); add.setTypeface(null, Typeface.BOLD);
+        add.setText("+"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(12); add.setTypeface(null, Typeface.BOLD);
         add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(10), dp(3), dp(10), dp(3));
-        add.setBackground(btn3DBox("#FACC15", "#CA8A04", null, 9));
+        add.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 9));
         add.setOnClickListener(v -> createNewTab("Google", "https://www.google.com", true));
         tabStrip.addView(add);
     }
@@ -676,7 +749,7 @@ public class BrowserActivity extends Activity {
         if (!tabs.isEmpty() && tabs.get(activeIdx).canGoBack()) { tabs.get(activeIdx).goBack(); return; }
         long now = System.currentTimeMillis();
         if (now - lastBackPressMs < 2000) {
-            if (DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
+            safeSnapshotCurrent();
             finish();
         } else {
             lastBackPressMs = now;
@@ -685,20 +758,27 @@ public class BrowserActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (profile != null && DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
+        safeSnapshotCurrent();
         for (WebView w : tabs) { try { w.destroy(); } catch (Exception ignored) {} }
         tabs.clear();
         super.onDestroy();
     }
 
     private class BrsrBridge {
+        @JavascriptInterface public void onUrlChanged(String u) {
+            syncUrlBar(u);
+        }
         @JavascriptInterface public void onUserDetected(String u) {
-            if (u == null || u.trim().isEmpty() || profile == null) return;
-            try { profile.put("x_user", u.trim()); profile.put("x_status", "LIVE"); } catch (Exception ignored) {}
-            ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_user", u.trim(), "LIVE");
+            if (u == null || u.trim().isEmpty() || profile == null || !sessionRestored) return;
+            final String clean = u.trim();
+            try { profile.put("x_user", clean); profile.put("x_status", "LIVE"); } catch (Exception ignored) {}
+            ProfileStore.updateProfileById(getApplicationContext(), profile.optString("id"), "x_user", clean, "LIVE");
+            runOnUiThread(() -> {
+                if (tvProfTag != null) tvProfTag.setText("⚡ " + profile.optString("name", "Profile") + " • @" + clean);
+            });
         }
         @JavascriptInterface public void onCredsCaptured(String u, String em, String pw) {
-            if (profile == null) return;
+            if (profile == null || !sessionRestored) return;
             try {
                 JSONObject upd = new JSONObject();
                 if (u != null && !u.isEmpty()) { profile.put("x_user", u); upd.put("x_user", u); }

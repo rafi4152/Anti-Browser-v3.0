@@ -5,7 +5,6 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public class ActiveSessionRegistry {
     private static final LinkedHashMap<String, JSONObject> RUNNING = new LinkedHashMap<>();
@@ -45,16 +44,10 @@ public class ActiveSessionRegistry {
 
     public static synchronized void markStopped(Context ctx, String pid) {
         if (pid == null) return;
-        if (DevConfigStore.isAutoSnapshot(ctx)) {
-            CookieVaultEngine.snapshotProfileCookies(ctx, pid);
-        }
         RUNNING.remove(pid);
     }
 
     public static synchronized void stopAll(Context ctx) {
-        for (String pid : new ArrayList<>(RUNNING.keySet())) {
-            if (DevConfigStore.isAutoSnapshot(ctx)) CookieVaultEngine.snapshotProfileCookies(ctx, pid);
-        }
         RUNNING.clear();
     }
 

@@ -13,27 +13,76 @@ import java.net.URL;
 
 public class IdentityGenerator {
 
+    // FIXED v3.1: Reads ACTUAL JSON body! Never falsely marks non-existent or suspended accounts as LIVE!
     public static String checkXStatus4Api(String username) {
         String u = (username == null ? "" : username.trim().replace("@", ""));
-        if (u.isEmpty()) return "NEW";
-        String[] eps = {
-            "https://cdn.syndication.twimg.com/timeline/profile?screen_name=" + u,
-            "https://publish.twitter.com/oembed?url=https://twitter.com/" + u,
-            "https://api.fxtwitter.com/" + u,
-            "https://api.vxtwitter.com/" + u
-        };
-        for (String ep : eps) {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(ep).openConnection();
-                c.setRequestProperty("User-Agent", "Mozilla/5.0");
-                c.setConnectTimeout(4500);
-                c.setReadTimeout(4500);
-                int code = c.getResponseCode();
-                if (code == 200) return "LIVE";
-                if (code == 404 || code == 403) return "SUSPENDED";
-            } catch (Exception ignored) {}
-        }
+        if (u.isEmpty() || !u.matches("^[A-Za-z0-9_]{1,15}$")) return "DEAD";
+
+        // 1. Primary: FxTwitter JSON inspection
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://api.fxtwitter.com/" + u).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; AntiBrsrCheck/3.1)");
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            int code = c.getResponseCode();
+            if (code == 404 || code == 403 || code == 410) return "SUSPENDED";
+            if (code == 200) {
+                String body = readStream(c.getInputStream());
+                JSONObject j = new JSONObject(body);
+                int apiCode = j.optInt("code", 0);
+                JSONObject user = j.optJSONObject("user");
+                String sn = user != null ? user.optString("screen_name", "") : "";
+                if (apiCode == 200 && sn.equalsIgnoreCase(u)) return "LIVE";
+                String msg = j.optString("message", "").toUpperCase();
+                if (apiCode == 404 || msg.contains("NOT_FOUND") || msg.contains("SUSPEND") || msg.contains("UNAVAILABLE")) return "SUSPENDED";
+            }
+        } catch (Exception ignored) {}
+
+        // 2. Fallback: VxTwitter JSON inspection
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://api.vxtwitter.com/" + u).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; AntiBrsrCheck/3.1)");
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            int code = c.getResponseCode();
+            if (code == 404 || code == 403) return "SUSPENDED";
+            if (code == 200) {
+                String body = readStream(c.getInputStream());
+                if (body.trim().startsWith("{")) {
+                    JSONObject j = new JSONObject(body);
+                    if (j.has("error") || j.optString("message").toLowerCase().contains("not found")) return "SUSPENDED";
+                    String sn = j.optString("screen_name", "");
+                    if (sn.equalsIgnoreCase(u)) return "LIVE";
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // 3. Final Check: Official oEmbed (returns 404 for dead/suspended/non-existent, 200 with author_name only for real!)
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://publish.twitter.com/oembed?url=https://twitter.com/" + u).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setConnectTimeout(5500);
+            c.setReadTimeout(5500);
+            int code = c.getResponseCode();
+            if (code == 404 || code == 403) return "SUSPENDED";
+            if (code == 200) {
+                String body = readStream(c.getInputStream());
+                JSONObject j = new JSONObject(body);
+                if (!j.optString("author_name", "").trim().isEmpty() && j.optString("html", "").contains(u)) return "LIVE";
+                return "SUSPENDED";
+            }
+        } catch (Exception ignored) {}
+
         return "CHECK";
+    }
+
+    private static String readStream(java.io.InputStream is) throws Exception {
+        BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String l;
+        while ((l = br.readLine()) != null) sb.append(l);
+        br.close();
+        return sb.toString();
     }
 
     public static JSONObject fetchIpDetails(String proxyStr) {
@@ -55,12 +104,7 @@ public class IdentityGenerator {
             c.setConnectTimeout(6500);
             c.setReadTimeout(6500);
             if (c.getResponseCode() == 200) {
-                BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-                StringBuilder sb = new StringBuilder();
-                String l;
-                while ((l = br.readLine()) != null) sb.append(l);
-                br.close();
-                JSONObject j = new JSONObject(sb.toString());
+                JSONObject j = new JSONObject(readStream(c.getInputStream()));
                 out.put("ok", true);
                 out.put("ms", System.currentTimeMillis() - t0);
                 out.put("ip", j.optString("query"));
@@ -98,7 +142,7 @@ public class IdentityGenerator {
             SharedPreferences sp = ctx.getSharedPreferences("ANTIBRSR_V30", Context.MODE_PRIVATE);
             JSONArray arr = new JSONArray(sp.getString("ip_history_30", "[]"));
             if (arr.length() == 0) return "এখনো কোনো IP চেক করা হয়নি!";
-            StringBuilder sb = new StringBuilder("📡 LAST " + arr.length() + " SIM/PROXY IPs:\n\n");
+            StringBuilder sb = new StringBuilder("📡 LAST " + arr.length() + " VPN / SIM IPs:\n\n");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
                 sb.append(i + 1).append(". ").append(o.optString("ip")).append(" • ").append(o.optString("city")).append(" (").append(o.optString("t")).append(")\n");

@@ -5,11 +5,8 @@ import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStreamReader;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -67,7 +64,6 @@ public class CookieVaultEngine {
         return out;
     }
 
-    // Token & Session Diff Check: Never overwrite a valid saved auth_token with an empty/guest state!
     public static void snapshotProfileCookies(Context ctx, String pid) {
         if (pid == null || pid.isEmpty()) return;
         try {
@@ -83,7 +79,6 @@ public class CookieVaultEngine {
                     oldTok = prev.optString("authToken", "").trim();
                 } catch (Exception ignored) {}
             }
-            // Protect saved valid token if current live session is logged-out guest
             if (liveTok.isEmpty() && !oldTok.isEmpty()) return;
 
             FileOutputStream fos = new FileOutputStream(vf);
@@ -101,13 +96,53 @@ public class CookieVaultEngine {
         } catch (Exception ignored) {}
     }
 
+    public static void clearProfileVaultFile(Context ctx, String pid) {
+        try {
+            File vf = getVaultFile(ctx, pid);
+            if (vf.exists()) vf.delete();
+        } catch (Exception ignored) {}
+    }
+
     public static void wipeGlobalWebViewState() {
         try {
             CookieManager cm = CookieManager.getInstance();
             cm.removeAllCookies(null);
+            cm.removeSessionCookies(null);
             cm.flush();
             WebStorage.getInstance().deleteAllData();
         } catch (Exception ignored) {}
+    }
+
+    // FIXED: Strict Asynchronous Wipe -> Then Restore -> Then Callback! Zero Cross-Profile Login Leakage!
+    public static void restoreProfileCookiesAsync(final Context ctx, final String pid, final String fallbackHeader, final Runnable onReady) {
+        try {
+            final CookieManager cm = CookieManager.getInstance();
+            WebStorage.getInstance().deleteAllData();
+            cm.removeAllCookies(removed -> {
+                cm.removeSessionCookies(rem2 -> {
+                    cm.flush();
+                    String data = "";
+                    try {
+                        File f = getVaultFile(ctx, pid);
+                        if (f.exists()) {
+                            JSONObject s = new JSONObject(AppPaths.readFileSafe(f));
+                            String savedHdr = s.optString("header", "").trim();
+                            if (!savedHdr.isEmpty()) data = savedHdr;
+                        }
+                    } catch (Exception ignored) {}
+                    if (data.isEmpty() && fallbackHeader != null && !fallbackHeader.trim().isEmpty()) {
+                        data = fallbackHeader.trim();
+                    }
+                    if (!data.isEmpty()) {
+                        importCookiesToLiveManager(data);
+                    }
+                    cm.flush();
+                    if (onReady != null) onReady.run();
+                });
+            });
+        } catch (Exception e) {
+            if (onReady != null) onReady.run();
+        }
     }
 
     public static int restoreProfileCookies(Context ctx, String pid, String fallbackHeader) {
@@ -142,7 +177,6 @@ public class CookieVaultEngine {
                     }
                 }
             } else if (raw.contains("\t") && raw.contains("\n")) {
-                // Netscape cookies.txt format support
                 for (String line : raw.split("\n")) {
                     String l = line.trim();
                     if (l.isEmpty() || l.startsWith("#")) continue;

@@ -23,6 +23,25 @@
   document.addEventListener("blur", e => capInput(e.target), true);
   document.addEventListener("change", e => capInput(e.target), true);
 
+  // LIVE SPA URL BAR SYNC (Fixes X/Twitter URL never changing when clicking posts/profiles!)
+  let _lastSentHref = "";
+  function _syncHref() {
+    try {
+      const h = location.href;
+      if (h && h !== _lastSentHref && window.BrsrBridge && window.BrsrBridge.onUrlChanged) {
+        _lastSentHref = h;
+        window.BrsrBridge.onUrlChanged(h);
+      }
+    } catch (e) {}
+  }
+  const _origPush = history.pushState;
+  history.pushState = function() { const r = _origPush.apply(this, arguments); setTimeout(_syncHref, 60); return r; };
+  const _origRep = history.replaceState;
+  history.replaceState = function() { const r = _origRep.apply(this, arguments); setTimeout(_syncHref, 60); return r; };
+  window.addEventListener("popstate", () => setTimeout(_syncHref, 60));
+  setInterval(_syncHref, 650);
+  _syncHref();
+
   // 4-Layer Rock-Solid Token-Login Own X Username Auto-Fetcher
   const _resUserSet = new Set(["home","explore","notifications","messages","i","settings","compose","search","login","signup","tos","privacy","bookmarks","lists","communities","jobs","grok","logout"]);
   let _sentOwnUser = "";
@@ -64,7 +83,6 @@
         if (m && m[1] && _emitOwnUser(m[1], manualAlert)) return;
       }
     } catch (e) {}
-
     try {
       const ct0 = (document.cookie.match(/(?:^|;\s*)ct0=([^;]+)/) || [])[1];
       if (ct0) {
@@ -75,7 +93,6 @@
         if (r.ok) { const j = await r.json(); if (j && j.screen_name && _emitOwnUser(j.screen_name, manualAlert)) return; }
       }
     } catch (e) {}
-
     const scanDom = () => {
       try {
         const sw = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
@@ -86,7 +103,6 @@
       return false;
     };
     if (scanDom()) return;
-
     let tries = 0;
     const tmr = setInterval(() => {
       tries++;
@@ -112,7 +128,7 @@
         <div id="_b30_ai_fab" style="background:linear-gradient(135deg,#0284C7,#9333EA);color:#fff;font-weight:900;font-size:11px;padding:7px 10px;border-radius:20px;box-shadow:0 4px 16px rgba(147,51,234,0.65);cursor:pointer;user-select:none;">🤖 AI</div>
         <div id="_b30_fab" style="background:linear-gradient(135deg,#00E676,#FACC15);color:#000;font-weight:900;font-size:11px;padding:7px 12px;border-radius:20px;box-shadow:0 4px 18px rgba(0,230,118,0.65);cursor:move;user-select:none;">⚡ 3.0</div>
       </div>
-      <div id="_b30_panel" style="display:none;width:294px;max-width:93vw;background:#091C15;color:#F8FAFC;border:1.5px solid #00E676;border-radius:14px;padding:9px;margin-top:6px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-size:11px;touch-action:auto;">
+      <div id="_b30_panel" style="display:none;width:294px;max-width:93vw;background:#111827;color:#F8FAFC;border:1.5px solid #38BDF8;border-radius:14px;padding:9px;margin-top:6px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-size:11px;touch-action:auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #14532D;">
           <b style="color:#FACC15;font-size:11.5px;">⚡ Anti Brsr 3.0 ProMax হাব</b>
           <span id="_b30_close" style="color:#F43F5E;font-weight:900;padding:2px 6px;cursor:pointer;">✕</span>
@@ -392,7 +408,7 @@
       if (window.__b30Sniff) window.__b30Sniff.scanPageHtml5Media().forEach(u => { if (!mp4s.includes(u)) mp4s.push(u); });
       box.innerHTML = "";
       if (!mp4s.length) { box.innerHTML = "<div style='color:#FDA4AF;'>কোনো প্লেয়েবল MP4 পাওয়া যায়নি—ভিডিওটা ১ সেকেন্ড প্লে করে আবার স্ক্যান দাও!</div>"; return; }
-      mp4s.slice(0, 8).forEach((v, i) => {
+      mp4s.slice(0, 3).forEach((v, i) => {
         const row = document.createElement("div"); row.style.cssText = "display:flex;gap:4px;margin-bottom:5px;background:#05130E;padding:4px;border-radius:6px;";
         const bCp = document.createElement("button"); bCp.textContent = "📋 কপি MP4 #" + (i + 1); bCp.style.cssText = "flex:1;background:#FACC15;color:#000;border:0;border-radius:5px;padding:5px;font-size:10px;font-weight:800;";
         bCp.onclick = () => { if (window.BrsrBridge) window.BrsrBridge.copyText("MP4 #" + (i + 1), v); };
