@@ -149,8 +149,32 @@ public class BrowserActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        // Check if user wants to STOP & destroy background session
+        if (intent.getBooleanExtra("force_stop", false)) {
+            safeSnapshotAndTabs();
+            finish();
+            return;
+        }
+        // ZERO-REFRESH RESUME: If reopening the SAME running profile, do NOT reload or clear WebView!
+        try {
+            String raw = intent.getStringExtra("profile_json");
+            if (raw != null && !raw.isEmpty()) {
+                String incomingId = new JSONObject(raw).optString("id", "");
+                if (!incomingId.isEmpty() && incomingId.equals(activeLoadedPid) && !tabs.isEmpty()) {
+                    Toast.makeText(this, "⚡ রিজিউম হয়েছে (কোনো রিফ্রেশ ছাড়াই!) ✅", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+        } catch (Exception ignored) {}
         safeSnapshotAndTabs();
         loadProfileFromIntent(intent);
+    }
+
+    private void minimizeToControllerRoom() {
+        safeSnapshotAndTabs();
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        startActivity(i);
     }
 
     private void safeSnapshotAndTabs() {
@@ -572,7 +596,7 @@ public class BrowserActivity extends Activity {
         bot.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
         bot.setPadding(dp(5), dp(5), dp(5), dp(6));
         bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.62f, v -> onBackPressed()));
-        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> { safeSnapshotAndTabs(); finish(); }));
+        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> minimizeToControllerRoom()));
         bot.addView(botBtn("🎬 X Video Card", "#8B5CF6", "#6D28D9", Color.WHITE, 1.72f, v -> launchCardStudio()));
         bot.addView(botBtn("🍪ভল্ট", "#1E293B", "#0F172A", Color.parseColor("#F59E0B"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
         bot.addView(botBtn("📜50স্ক্রিপ্ট", "#10B981", "#059669", Color.parseColor("#0B0F17"), 1.18f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
@@ -743,10 +767,10 @@ public class BrowserActivity extends Activity {
             final JSONObject o = bms.optJSONObject(i); if (o == null) continue;
             final String title = o.optString("title"), targetUrl = o.optString("url");
             Button b = new Button(this);
-            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(9.5f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(7), dp(3), dp(7), dp(3));
-            b.setBackground(btn3DBox("#1E293B", "#111827", "#334155", 9));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24));
+            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(8.8f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(6), dp(2), dp(6), dp(2));
+            b.setBackground(btn3DBox("#1E293B", "#111827", "#334155", 8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(21));
             lp.setMargins(0, 0, dp(4), 0); b.setLayoutParams(lp);
             b.setOnClickListener(v -> {
                 feedback(v);
@@ -889,11 +913,10 @@ public class BrowserActivity extends Activity {
         }
         long now = System.currentTimeMillis();
         if (now - lastBackPressMs < 2000) {
-            safeSnapshotAndTabs();
-            finish();
+            minimizeToControllerRoom();
         } else {
             lastBackPressMs = now;
-            Toast.makeText(this, "◀ আবার Back চাপলে কন্ট্রোলার রুমে যাবে (ট্যাব সেভ থাকবে!)", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "◀ আবার Back চাপলে ব্যাকগ্রাউন্ডে মিনিমাইজ হবে (রিফ্রেশ হবে না!)", Toast.LENGTH_SHORT).show();
         }
     }
 

@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     private boolean selectMode = false;
     private int activeTab = 0, quoteIdx = 0;
     private Handler handler = new Handler(Looper.getMainLooper());
+    private final List<GradientDrawable> neonGlowDrawables = new ArrayList<>();
+    private int neonTick = 0;
+    private Runnable neonPulseTask;
     private static final int REQ_RESTORE_ZIP = 401, REQ_TEMP_UPLOAD = 402;
     private float pullStartY = 0f;
     private boolean pulling = false;
@@ -98,11 +101,42 @@ public class MainActivity extends Activity {
     }
 
     public Drawable btn3DBox(String tH, String bH, String strk, int rad) {
+        return btn3DBoxGlow(tH, bH, strk, rad, false);
+    }
+
+    public Drawable btn3DBoxGlow(String tH, String bH, String strk, int rad, boolean animateNeon) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Color.parseColor(tH), Color.parseColor(bH) });
         g.setCornerRadius(dp(rad));
-        if (strk != null) g.setStroke(dp(1), Color.parseColor(strk));
+        if (strk != null) g.setStroke(dp(animateNeon ? 2 : 1), Color.parseColor(strk));
+        if (animateNeon && DevConfigStore.isNeonGlow(this)) neonGlowDrawables.add(g);
         if (Build.VERSION.SDK_INT >= 21) return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), g, null);
         return g;
+    }
+
+    private void startWeddingNeonLights() {
+        stopWeddingNeonLights();
+        if (!DevConfigStore.isNeonGlow(this)) return;
+        final int[] colors = {
+            Color.parseColor("#00E676"), Color.parseColor("#38BDF8"), Color.parseColor("#FACC15"),
+            Color.parseColor("#EC4899"), Color.parseColor("#A855F7"), Color.parseColor("#06B6D4")
+        };
+        neonPulseTask = new Runnable() {
+            @Override public void run() {
+                if (isFinishing() || isDestroyed()) return;
+                neonTick++;
+                for (int i = 0; i < neonGlowDrawables.size(); i++) {
+                    try {
+                        neonGlowDrawables.get(i).setStroke(dp(2), colors[(neonTick + i) % colors.length]);
+                    } catch (Exception ignored) {}
+                }
+                handler.postDelayed(this, 650);
+            }
+        };
+        handler.postDelayed(neonPulseTask, 650);
+    }
+
+    private void stopWeddingNeonLights() {
+        if (neonPulseTask != null) { handler.removeCallbacks(neonPulseTask); neonPulseTask = null; }
     }
 
     public void copyClip(String lbl, String val) {
@@ -151,6 +185,13 @@ public class MainActivity extends Activity {
         trash = ProfileStore.loadTrash(this);
         if (profiles.length() == 0) bulkCreateWithPreset(3, "STANDARD", "Twitter All Account", "");
         renderActiveTab();
+        startWeddingNeonLights();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopWeddingNeonLights();
     }
 
     private void askEssentialPerms() {
@@ -196,7 +237,7 @@ public class MainActivity extends Activity {
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView title = new TextView(this); title.setText("Anti Brsr 3.0"); title.setSingleLine(true);
         title.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); title.setTextSize(15f); title.setTypeface(null, Typeface.BOLD);
-        TextView subT = new TextView(this); subT.setText("v3.2 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
+        TextView subT = new TextView(this); subT.setText("v3.3 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
         subT.setTextColor(Color.parseColor("#38BDF8")); subT.setTextSize(9.8f); subT.setSingleLine(true);
         titleCol.addView(title); titleCol.addView(subT);
 
@@ -271,6 +312,7 @@ public class MainActivity extends Activity {
 
     private void renderActiveTab() {
         if (isFinishing() || isDestroyed()) return;
+        neonGlowDrawables.clear();
         Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")");
         contentContainer.removeAllViews();
         if (activeTab == 0) renderProfilesTab();
@@ -329,7 +371,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildBarakahHud() {
         LinearLayout hud = new LinearLayout(this); hud.setOrientation(LinearLayout.VERTICAL);
-        hud.setBackground(btn3DBox("#13263A", "#0F172A", "#38BDF8", DevConfigStore.getCardRadius(this)));
+        hud.setBackground(btn3DBoxGlow("#13263A", "#0F172A", "#38BDF8", DevConfigStore.getCardRadius(this), true));
         if (Build.VERSION.SDK_INT >= 21) hud.setElevation(dp(4));
         hud.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); hlp.setMargins(0, 0, 0, dp(9)); hud.setLayoutParams(hlp);
@@ -465,7 +507,7 @@ public class MainActivity extends Activity {
             String cardTopHex = DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topShades[idx % topShades.length];
 
             LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(btn3DBox(cardTopHex, DevConfigStore.bgCardBot(this), borderHex, rad));
+            card.setBackground(btn3DBoxGlow(cardTopHex, DevConfigStore.bgCardBot(this), borderHex, rad, !"SUSPENDED".equals(st)));
             if (Build.VERSION.SDK_INT >= 21) card.setElevation(dp(5));
             int pUse = compact ? Math.max(7, pad - 4) : pad;
             card.setPadding(dp(pUse), dp(pUse), dp(pUse), dp(pUse));
@@ -517,7 +559,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); plp.setMargins(dp(4), 0, dp(5), 0); bPlay.setLayoutParams(plp);
             bPlay.setOnClickListener(v -> {
                 feedback(v);
-                if (isRunning) { ActiveSessionRegistry.markStopped(this, pid); renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
+                if (isRunning) { ActiveSessionRegistry.markStopped(this, pid); Intent stp = new Intent(this, BrowserActivity.class); stp.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP); stp.putExtra("force_stop", true); renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
                 else launchProfile(idx);
             });
 
@@ -671,7 +713,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout gridCard(String icon, String title, String sub, String accent, String topBg, View.OnClickListener click) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(btn3DBox(DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topBg, DevConfigStore.bgCardBot(this), accent, 15));
+        c.setBackground(btn3DBoxGlow(DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topBg, DevConfigStore.bgCardBot(this), accent, 15, true));
         if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(4));
         c.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
@@ -806,27 +848,32 @@ public class MainActivity extends Activity {
             final String fmt = tok.isEmpty() ? "" : ("auth_token=" + tok + ";");
             ScrollView sv = new ScrollView(this);
             LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(10), dp(14), dp(10));
-            final EditText eUser = mkEdit("👤 @Username (হাত দিয়ে এডিট করো)", p.optString("x_user", ""));
+            final EditText eSmart = mkEdit("⚡ কুইক পেস্ট: user.pass.authtoken বা শুধু authtoken", "");
+            final EditText eUser = mkEdit("👤 @Username (খালি রাখলে অটো ফেচ হবে!)", p.optString("x_user", ""));
             final EditText eEmail = mkEdit("📧 Email", p.optString("x_email", ""));
             final EditText ePass = mkEdit("🔐 Password", p.optString("x_pass", ""));
             final EditText eDob = mkEdit("📅 DOB", p.optString("dob", ""));
-            final EditText et = mkEdit("🔑 auth_token=...; অথবা ফুল কুকি", fmt.isEmpty() ? p.optString("cookies_header") : fmt); et.setMinLines(3);
-            lay.addView(eUser); lay.addView(eEmail); lay.addView(ePass); lay.addView(eDob); lay.addView(et);
+            final EditText et = mkEdit("🔑 শুধু authtoken পেস্ট করলেও চলবে!", fmt.isEmpty() ? p.optString("cookies_header") : fmt); et.setMinLines(3);
+            lay.addView(eSmart); lay.addView(eUser); lay.addView(eEmail); lay.addView(ePass); lay.addView(eDob); lay.addView(et);
             sv.addView(lay);
-            new AlertDialog.Builder(this).setTitle("✏️ এডিট ভল্ট: " + p.optString("name")).setView(sv)
-                .setPositiveButton("সেভ করো ✅", (d, w) -> {
+            new AlertDialog.Builder(this).setTitle("✏️ স্মার্ট ভল্ট: " + p.optString("name")).setView(sv)
+                .setPositiveButton("সেভ ও ইনস্ট্যান্ট চেক 🔍", (d, w) -> {
                     try {
-                        p.put("x_user", eUser.getText().toString().trim().replace("@", ""));
-                        p.put("x_email", eEmail.getText().toString().trim());
-                        p.put("x_pass", ePass.getText().toString().trim());
-                        p.put("dob", eDob.getText().toString().trim());
-                        String v = et.getText().toString().trim(); p.put("cookies_header", v);
-                        String t = ProfileStore.extractAuthTokenFromHeader(v);
-                        if (t.isEmpty()) t = SecurityGuardEngine.sanitizeAuthToken(v);
-                        p.put("auth_token", t);
+                        String smartRaw = eSmart.getText().toString().trim();
+                        if (!smartRaw.isEmpty()) {
+                            CredentialSmartParser.applyToProfile(p, CredentialSmartParser.parseLine(smartRaw));
+                        } else {
+                            p.put("x_user", eUser.getText().toString().trim().replace("@", ""));
+                            p.put("x_email", eEmail.getText().toString().trim());
+                            p.put("x_pass", ePass.getText().toString().trim());
+                            p.put("dob", eDob.getText().toString().trim());
+                            String rawTok = et.getText().toString().trim();
+                            if (!rawTok.isEmpty()) CredentialSmartParser.applyToProfile(p, CredentialSmartParser.parseLine(rawTok));
+                        }
                         CookieVaultEngine.clearProfileVaultFile(this, p.optString("id"));
                         profiles.put(idx, p); ProfileStore.saveProfiles(this, profiles); renderActiveTab();
-                        Toast.makeText(this, "✅ ভল্ট ও টোকেন সেভ হয়েছে!", Toast.LENGTH_SHORT).show();
+                        // INSTANT PRE-LOGIN CHECK (Prevents opening suspended ID & burning fresh IP!)
+                        run4ApiXChecker(Collections.singleton(p.optString("id")));
                     } catch (Exception ignored) {}
                 })
                 .setNeutralButton("📋 কপি Token", (d, w) -> copyClip("auth_token", fmt))
@@ -856,27 +903,21 @@ public class MainActivity extends Activity {
     }
 
     private void showBulkImport() {
-        final EditText et = new EditText(this); et.setHint("auth_token অথবা user:pass:email:token (প্রতি লাইনে ১টি)"); et.setMinLines(6);
-        new AlertDialog.Builder(this).setTitle("📥 আনলিমিটেড বাল্ক ইমপোর্ট").setView(et).setPositiveButton("ইমপোর্ট করো", (d, w) -> {
+        final EditText et = new EditText(this); et.setHint("যে কোনো ফরম্যাট (প্রতি লাইনে ১টি):\n• username.password.authtoken\n• শুধু authtoken\n• user:pass:email:token"); et.setMinLines(6);
+        new AlertDialog.Builder(this).setTitle("📥 স্মার্ট বাল্ক ইমপোর্ট (অটো-চেকসহ)").setView(et).setPositiveButton("ইমপোর্ট ও চেক 🔍", (d, w) -> {
             int added = 0, next = ProfileStore.getNextSerial(profiles, trash, "Twitter All Account");
+            Set<String> newIds = new HashSet<>();
             for (String raw : et.getText().toString().trim().split("\n")) {
                 String s = raw.trim(); if (s.isEmpty()) continue;
                 try {
                     JSONObject o = ProfileStore.buildPresetProfile(this, next + added, "STANDARD", "Twitter All Account", "");
-                    if (s.contains(":")) {
-                        String[] p = s.split(":"); o.put("x_user", p[0]);
-                        if (p.length > 1) o.put("x_pass", p[1]);
-                        if (p.length > 2) o.put("x_email", p[2]);
-                        if (p.length > 3) { String tk = SecurityGuardEngine.sanitizeAuthToken(p[3]); if (!tk.isEmpty()) { o.put("auth_token", tk); o.put("cookies_header", "auth_token=" + tk + ";"); } }
-                    } else {
-                        String t = s.replace("auth_token=", "").replace(";", "").trim();
-                        o.put("auth_token", t); o.put("cookies_header", "auth_token=" + t + ";");
-                    }
-                    profiles.put(o); added++;
+                    CredentialSmartParser.applyToProfile(o, CredentialSmartParser.parseLine(s));
+                    profiles.put(o); newIds.add(o.optString("id")); added++;
                 } catch (Exception ignored) {}
             }
             ProfileStore.saveProfiles(this, profiles); activeTab = 0; renderActiveTab();
-            Toast.makeText(this, "✅ " + added + "টি অ্যাকাউন্ট ইমপোর্ট হয়েছে!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "✅ " + added + "টি ইমপোর্ট হয়েছে — ইনস্ট্যান্ট লাইভ/ডেড চেক শুরু!", Toast.LENGTH_LONG).show();
+            if (!newIds.isEmpty()) run4ApiXChecker(newIds);
         }).setNegativeButton("বাতিল", null).show();
     }
 
@@ -956,9 +997,14 @@ public class MainActivity extends Activity {
                 try {
                     JSONObject p = profiles.getJSONObject(i);
                     if (onlyIds != null && !onlyIds.contains(p.optString("id"))) continue;
-                    String u = p.optString("x_user", "").trim(); if (u.isEmpty()) continue;
-                    chk++; String st = IdentityGenerator.checkXStatus4Api(u); p.put("x_status", st);
-                    if ("LIVE".equals(st)) lv++; else if ("SUSPENDED".equals(st) || "DEAD".equals(st)) dd++;
+                    String u = p.optString("x_user", "").trim();
+                    String tok = p.optString("auth_token", ProfileStore.extractAuthTokenFromHeader(p.optString("cookies_header"))).trim();
+                    if (u.isEmpty() && tok.isEmpty()) continue;
+                    chk++;
+                    IdentityGenerator.CheckResult cr = IdentityGenerator.checkByAuthTokenOrUser(tok, u);
+                    p.put("x_status", cr.status);
+                    if (!cr.username.isEmpty()) p.put("x_user", cr.username);
+                    if ("LIVE".equals(cr.status)) lv++; else if ("SUSPENDED".equals(cr.status) || "DEAD".equals(cr.status)) dd++;
                     profiles.put(i, p);
                 } catch (Exception ignored) {}
             }

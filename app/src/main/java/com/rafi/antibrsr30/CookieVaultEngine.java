@@ -161,7 +161,8 @@ public class CookieVaultEngine {
 
     public static int importCookiesToLiveManager(String rawInput) {
         if (rawInput == null || rawInput.trim().isEmpty()) return 0;
-        String raw = rawInput.trim();
+        CredentialSmartParser.ParsedAccount parsed = CredentialSmartParser.parseLine(rawInput);
+        String raw = !parsed.cookiesHeader.isEmpty() ? parsed.cookiesHeader.trim() : rawInput.trim();
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         int cnt = 0;

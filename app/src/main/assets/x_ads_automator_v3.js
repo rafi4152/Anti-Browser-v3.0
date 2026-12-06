@@ -81,23 +81,35 @@
     log("👀 Ads Manager স্ক্রিন চেক চলছে...");
   }
 
+  function injectReactText(tb, txt) {
+    tb.focus();
+    try {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", txt);
+      tb.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    } catch (e) {}
+    if (!tb.innerText || tb.innerText.trim().length < 5) {
+      try { document.execCommand("insertText", false, txt); } catch (e) {}
+    }
+    tb.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   function postSingleSafeWarmup(destUrl, onDone) {
     const txt = genSafeWarmupArticle() + (destUrl ? ("\n" + destUrl) : "");
     const tb = document.querySelector('[data-testid="tweetTextarea_0"],[role="textbox"],textarea');
     if (tb) {
-      tb.focus();
-      document.execCommand("insertText", false, txt);
+      injectReactText(tb, txt);
       setTimeout(() => {
-        const postBtn = document.querySelector('[data-testid*="tweetButton"], button[type="submit"]');
+        const postBtn = document.querySelector('[data-testid="tweetButton"],[data-testid="tweetButtonInline"],button[type="submit"]');
         if (postBtn && !postBtn.disabled) postBtn.click();
         if (onDone) onDone(true);
-      }, 650);
+      }, 950);
       return;
     }
     const compBtn = document.querySelector('[data-testid*="Tweet_Button"], a[href="/compose/post"]');
     if (compBtn) {
       compBtn.click();
-      setTimeout(() => postSingleSafeWarmup(destUrl, onDone), 1100);
+      setTimeout(() => postSingleSafeWarmup(destUrl, onDone), 1300);
     } else if (onDone) {
       onDone(false);
     }

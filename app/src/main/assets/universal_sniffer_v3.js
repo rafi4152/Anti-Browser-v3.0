@@ -53,6 +53,13 @@
     if (node.video_info && Array.isArray(node.video_info.variants) && tid) {
       for (const v of node.video_info.variants) if (v && v.url && isPlayableMp4(v.url)) registerTweetMp4(tid, v.url);
     }
+    // ADS / VIDEO CARD SUPPORT: Parse unified_card & binding_values stringified JSON!
+    if (tid && typeof node.string_value === "string" && (node.string_value.includes("video.twimg.com") || node.string_value.includes("media_entities"))) {
+      try {
+        const ms = node.string_value.match(/https?:\\?\/\\?\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || [];
+        ms.forEach(u => registerTweetMp4(tid, u));
+      } catch (e) {}
+    }
     for (const k in node) {
       if (k === "video_info") continue;
       const val = node[k];
@@ -95,7 +102,7 @@
   function extractExactFiberMp4(targetEl) {
     if (!targetEl) return [];
     const found = [];
-    const nodes = [targetEl, ...targetEl.querySelectorAll("video, [data-testid='videoPlayer'], [data-testid='videoComponent'], div")].slice(0, 35);
+    const nodes = [targetEl, ...targetEl.querySelectorAll("video, [data-testid='videoPlayer'], [data-testid='videoComponent'], [data-testid='card.wrapper'], [data-testid='card.layoutLarge.media'], div")].slice(0, 50);
     for (const el of nodes) {
       for (const k in el) {
         if (k.startsWith("__reactProps") || k.startsWith("__reactFiber")) {
@@ -228,7 +235,7 @@
       if (sel.length > 0) return;
 
       const isDirectImg = t.tagName === "IMG";
-      const vidPlayer = (t.tagName === "VIDEO") ? t : (t.closest ? t.closest("[data-testid='videoPlayer'],[data-testid='videoComponent'],video") : null);
+      const vidPlayer = (t.tagName === "VIDEO") ? t : (t.closest ? t.closest("[data-testid='videoPlayer'],[data-testid='videoComponent'],[data-testid='card.wrapper'],[data-testid='card.layoutLarge.media'],video") : null);
       if (!isDirectImg && !vidPlayer) return;
 
       const art = t.closest ? t.closest("article") : null;
