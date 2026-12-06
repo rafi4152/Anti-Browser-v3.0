@@ -11,8 +11,11 @@ public class AntiBrsrApp extends Application {
         if (Build.VERSION.SDK_INT >= 28) {
             try {
                 String proc = Application.getProcessName();
-                if (proc != null && proc.endsWith(":ai_studio")) {
-                    WebView.setDataDirectorySuffix("ai_studio_isolated");
+                if (proc != null && proc.contains(":")) {
+                    String suffix = proc.substring(proc.lastIndexOf(':') + 1).replaceAll("[^a-zA-Z0-9_]", "_");
+                    if (!suffix.isEmpty()) {
+                        WebView.setDataDirectorySuffix("iso_" + suffix);
+                    }
                 }
             } catch (Throwable ignored) {}
         }

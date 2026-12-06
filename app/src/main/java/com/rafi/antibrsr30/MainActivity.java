@@ -83,8 +83,8 @@ public class MainActivity extends Activity {
         if (v != null) {
             if (DevConfigStore.isSoundOn(this)) { try { v.playSoundEffect(SoundEffectConstants.CLICK); } catch (Exception ignored) {} }
             if (DevConfigStore.isDanceAnim(this)) {
-                v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(55).withEndAction(() ->
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(75).start()
+                v.animate().translationY(-dp(6)).scaleX(1.06f).scaleY(1.06f).setDuration(70).withEndAction(() ->
+                    v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(110).start()
                 ).start();
             }
         }
@@ -116,18 +116,40 @@ public class MainActivity extends Activity {
     private void startWeddingNeonLights() {
         stopWeddingNeonLights();
         if (!DevConfigStore.isNeonGlow(this)) return;
-        final int[] colors = {
+        final int[] borders = {
             Color.parseColor("#00E676"), Color.parseColor("#38BDF8"), Color.parseColor("#FACC15"),
             Color.parseColor("#EC4899"), Color.parseColor("#A855F7"), Color.parseColor("#06B6D4")
         };
+        final int[][] djFills = {
+            {Color.parseColor("#0E4D3B"), Color.parseColor("#0B2A23"), Color.parseColor("#061312")},
+            {Color.parseColor("#103A63"), Color.parseColor("#0D233D"), Color.parseColor("#07101E")},
+            {Color.parseColor("#54380D"), Color.parseColor("#2E1E0A"), Color.parseColor("#140E06")},
+            {Color.parseColor("#571845"), Color.parseColor("#301029"), Color.parseColor("#140812")},
+            {Color.parseColor("#3D1B69"), Color.parseColor("#22103D"), Color.parseColor("#0F081C")},
+            {Color.parseColor("#0F4C5C"), Color.parseColor("#0B2B36"), Color.parseColor("#06131A")}
+        };
+        final boolean isLight = DevConfigStore.getThemeIdx(this) == 5;
         neonPulseTask = new Runnable() {
             @Override public void run() {
                 if (isFinishing() || isDestroyed()) return;
                 neonTick++;
                 for (int i = 0; i < neonGlowDrawables.size(); i++) {
                     try {
-                        neonGlowDrawables.get(i).setStroke(dp(2), colors[(neonTick + i) % colors.length]);
+                        int ci = (neonTick + i) % borders.length;
+                        GradientDrawable gd = neonGlowDrawables.get(i);
+                        gd.setStroke(dp(2), borders[ci]); gd.setOrientation(GradientDrawable.Orientation.TL_BR);
+                        if (!isLight) gd.setColors(djFills[ci]);
                     } catch (Exception ignored) {}
+                }
+                // Also dynamically rotate motivation quote every ~8 seconds!
+                if (neonTick % 12 == 0) {
+                    TextView qt = contentContainer != null ? contentContainer.findViewWithTag("HUD_QUOTE") : null;
+                    if (qt != null) {
+                        quoteIdx++;
+                        long earned = BarakahHudEngine.getBdtEarned(MainActivity.this), goal = BarakahHudEngine.getBdtGoal(MainActivity.this);
+                        int pct = (int) Math.min(100L, (earned * 100L) / Math.max(1L, goal));
+                        qt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getQuote(MainActivity.this, quoteIdx));
+                    }
                 }
                 handler.postDelayed(this, 650);
             }
@@ -183,6 +205,7 @@ public class MainActivity extends Activity {
         super.onResume();
         profiles = ProfileStore.loadProfiles(this);
         trash = ProfileStore.loadTrash(this);
+        quoteIdx = new Random().nextInt(Math.max(1, BarakahHudEngine.getQuoteCount(this)));
         if (profiles.length() == 0) bulkCreateWithPreset(3, "STANDARD", "Twitter All Account", "");
         renderActiveTab();
         startWeddingNeonLights();
@@ -196,9 +219,15 @@ public class MainActivity extends Activity {
 
     private void askEssentialPerms() {
         if (Build.VERSION.SDK_INT >= 23) {
-            List<String> req = new ArrayList<>(); req.add("android.permission.CAMERA"); req.add("android.permission.RECORD_AUDIO");
-            if (Build.VERSION.SDK_INT >= 33) { req.add("android.permission.READ_MEDIA_IMAGES"); req.add("android.permission.READ_MEDIA_VIDEO"); }
-            else { req.add("android.permission.WRITE_EXTERNAL_STORAGE"); req.add("android.permission.READ_EXTERNAL_STORAGE"); }
+            List<String> req = new ArrayList<>();
+            if (Build.VERSION.SDK_INT >= 33) {
+                req.add("android.permission.POST_NOTIFICATIONS");
+                req.add("android.permission.READ_MEDIA_IMAGES");
+                req.add("android.permission.READ_MEDIA_VIDEO");
+            } else {
+                req.add("android.permission.WRITE_EXTERNAL_STORAGE");
+                req.add("android.permission.READ_EXTERNAL_STORAGE");
+            }
             List<String> need = new ArrayList<>();
             for (String p : req) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p);
             if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 101);
@@ -387,7 +416,7 @@ public class MainActivity extends Activity {
         Button bSale = miniBtn("+৳ সেল 💰", "#10B981", "#059669", v -> showAddSaleDialog()); bSale.setTextColor(Color.parseColor("#0B0F17"));
         r1.addView(tRank); r1.addView(bSale); hud.addView(r1);
 
-        TextView tBdt = new TextView(this);
+        TextView tBdt = new TextView(this); tBdt.setTag("HUD_QUOTE");
         tBdt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getQuote(this, quoteIdx));
         tBdt.setTextColor(Color.parseColor("#CBD5E1")); tBdt.setTextSize(10.5f); tBdt.setPadding(0, dp(4), 0, dp(5));
         tBdt.setOnClickListener(v -> { quoteIdx++; renderActiveTab(); }); hud.addView(tBdt);
@@ -559,7 +588,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); plp.setMargins(dp(4), 0, dp(5), 0); bPlay.setLayoutParams(plp);
             bPlay.setOnClickListener(v -> {
                 feedback(v);
-                if (isRunning) { ActiveSessionRegistry.markStopped(this, pid); Intent stp = new Intent(this, BrowserActivity.class); stp.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP); stp.putExtra("force_stop", true); renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
+                if (isRunning) { int s = ActiveSessionRegistry.markStoppedAndGetSlot(this, pid); if (s > 0) { Intent stp = new Intent(this, ActiveSessionRegistry.getActivityClassForSlot(s)); stp.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP); stp.putExtra("force_stop", true); try { startActivity(stp); } catch (Exception ignored) {} } renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
                 else launchProfile(idx);
             });
 
@@ -681,12 +710,14 @@ public class MainActivity extends Activity {
     private void launchProfile(int idx) {
         try {
             JSONObject p = profiles.getJSONObject(idx);
-            if (!ActiveSessionRegistry.markOpened(this, p)) {
-                Toast.makeText(this, "⚠️ সর্বোচ্চ " + ActiveSessionRegistry.getMaxOpenLimit(this) + "টি প্রোফাইল চালু আছে—আগে একটি ⏹ বন্ধ করো!", Toast.LENGTH_LONG).show();
+            int slot = ActiveSessionRegistry.allocateOrGetSlot(this, p);
+            if (slot < 1) {
+                Toast.makeText(this, "⚠️ সর্বোচ্চ " + ActiveSessionRegistry.getMaxOpenLimit(this) + "টি আলাদা অ্যাপ চালু আছে—আগে একটি ⏹ বন্ধ করো!", Toast.LENGTH_LONG).show();
                 return;
             }
-            Intent in = new Intent(this, BrowserActivity.class);
-            in.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            Class<?> slotCls = ActiveSessionRegistry.getActivityClassForSlot(slot);
+            Intent in = new Intent(this, slotCls);
+            in.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             in.putExtra("profile_idx", idx);
             in.putExtra("profile_json", p.toString());
             startActivity(in);

@@ -4,21 +4,23 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.Random;
 
 public class BarakahHudEngine {
     private static final String[] RANKS = { "🌱 মুজাহিদ", "⚡ হ্যাসলার", "🎯 স্নাইপার", "💎 কমান্ডার", "👑 সুলতান", "🏆 চ্যাম্পিয়ন" };
-    private static final String[] DEFAULT_QUOTES = {
-        "🤲 বিছমিল্লাহ! আউযুবিল্লাহি মিনাশ শাইতানির রাজিম — অলসতা ঝেড়ে ফেল, লক্ষ্য ৳১০,০০,০০০+! 🚀",
-        "🔥 রিজিকের মালিক আল্লাহ! তুই মেহনত কর, নিজের পিসি কিনে হালাল বিজনেসে ইতিহাস গড়বি ইনশাআল্লাহ! 💪",
-        "⚡ অপমানের জবাব মুখে না—কাজ, ধৈর্য আর ব্যাংক ব্যালেন্স দিয়ে দিবি! একটা ভাইরাল হিটই যথেষ্ট! 💰",
-        "🏆 দুর্বলরা অজুহাত খোঁজে, আর তুই ২টা অ্যান্ড্রয়েড ফোন দিয়েই রাজত্ব গড়বি ইনশাআল্লাহ! 🎯",
-        "🚀 তাওয়াক্কুল আলাল্লাহ! পারফেকশন বাদ দে—ফাস্ট অ্যাকশন, ফাস্ট ইনকাম! ⚡"
+    private static JSONArray CACHED_QUOTES = null;
+    private static final String[] FALLBACK_QUOTES = {
+        "🤲 বিছমিল্লাহ! আউযুবিল্লাহি মিনাশ শাইতানির রাজিম — অলসতা ঝেড়ে ফেল, আজই গেম বদলাবে! 🚀",
+        "🔥 যে আত্মীয়রা টাকার অভাবে অপমান করেছিল, তাদের জবাব ব্যাংক ব্যালেন্স দিয়ে দিবি! 👑💰",
+        "💻 ৩ লাখ জমিয়ে নিজের পিসি কিনে হালাল বিজনেসে রাজত্ব গড়বি ইনশাআল্লাহ! 🏆⚡"
     };
     private static final String[] COMEBACK_QUOTES = {
         "🤲 বিছমিল্লাহ! ১টা আইডি ব্যান হইছে তো কী হইছে? +300% স্পিডে NEXT ID রেডি — ভাঙার টাইম নাই! 💪🔥",
         "⚡ আলহামদুলিল্লাহ! ব্যান মানেই তুই ময়দানে আছোস—+150 XP কামব্যাক বোনাস নিয়া পরের আইডিতে কুপা! 🚀",
         "🏆 নতুন IP + নতুন Chrome UA + নতুন সেশন রেডি—এবার আগের চেয়ে ৩ গুণ জোরে লড়! 💰",
-        "🔥 তাওয়াক্কুল আলাল্লাহ! একটায় আটকালে ১০টা দিয়া নামবি—আগামীকালের জয় তোরই ইনশাআল্লাহ! ⚡"
+        "🔥 তাওয়াক্কুল আলাল্লাহ! একটায় আটকালে ১০টা দিয়া নামবি—জয় তোরই ইনশাআল্লাহ! ⚡"
     };
 
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("ANTIBRSR_V30", Context.MODE_PRIVATE); }
@@ -31,12 +33,41 @@ public class BarakahHudEngine {
     public static int getLevel(Context c) { return (int) (getXp(c) / 250L) + 1; }
     public static String getRankTitle(Context c) { int l = getLevel(c); return RANKS[Math.min(RANKS.length - 1, (l - 1) / 3)] + " (Lv." + l + ")"; }
 
+    private static JSONArray loadAssetQuotes(Context c) {
+        if (CACHED_QUOTES != null && CACHED_QUOTES.length() > 0) return CACHED_QUOTES;
+        try {
+            BufferedReader br = new BufferedReader(new InputStreamReader(c.getAssets().open("motivation_quotes_v3.json"), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String l;
+            while ((l = br.readLine()) != null) sb.append(l);
+            br.close();
+            CACHED_QUOTES = new JSONArray(sb.toString());
+            return CACHED_QUOTES;
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    public static int getQuoteCount(Context c) {
+        JSONArray a = loadAssetQuotes(c);
+        return a.length() > 0 ? a.length() : FALLBACK_QUOTES.length;
+    }
+
     public static String getQuote(Context c, int idx) {
         try {
             String raw = sp(c).getString("bh_custom_quotes", "");
-            if (!raw.isEmpty()) { JSONArray a = new JSONArray(raw); if (a.length() > 0) return a.getString(Math.abs(idx) % a.length()); }
+            if (!raw.isEmpty()) {
+                JSONArray a = new JSONArray(raw);
+                if (a.length() > 0) return a.getString(Math.abs(idx) % a.length());
+            }
+            JSONArray db = loadAssetQuotes(c);
+            if (db.length() > 0) return db.getString(Math.abs(idx) % db.length());
         } catch (Exception ignored) {}
-        return DEFAULT_QUOTES[Math.abs(idx) % DEFAULT_QUOTES.length];
+        return FALLBACK_QUOTES[Math.abs(idx) % FALLBACK_QUOTES.length];
+    }
+
+    public static String getRandomQuote(Context c) {
+        return getQuote(c, new Random().nextInt(Math.max(1, getQuoteCount(c))));
     }
 
     public static String getQuotesMultiline(Context c) {
@@ -47,10 +78,12 @@ public class BarakahHudEngine {
                 for (int i = 0; i < a.length(); i++) { if (i > 0) sb.append("\n"); sb.append(a.getString(i)); }
                 return sb.toString();
             }
+            JSONArray db = loadAssetQuotes(c);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Math.min(db.length(), 40); i++) { if (i > 0) sb.append("\n"); sb.append(db.getString(i)); }
+            return sb.toString();
         } catch (Exception ignored) {}
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < DEFAULT_QUOTES.length; i++) { if (i > 0) sb.append("\n"); sb.append(DEFAULT_QUOTES[i]); }
-        return sb.toString();
+        return FALLBACK_QUOTES[0];
     }
 
     public static void saveCustomQuotes(Context c, String multiLine) {

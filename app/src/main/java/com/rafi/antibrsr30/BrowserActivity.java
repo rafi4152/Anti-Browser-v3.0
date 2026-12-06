@@ -84,7 +84,9 @@ public class BrowserActivity extends Activity {
     private CopyOnWriteArrayList<String> sniffedMp4 = new CopyOnWriteArrayList<>();
     private ValueCallback<Uri[]> pendingUploadCallback;
     private String pendingDownloadUrl;
-    private static final int REQ_FILE_UPLOAD = 907, REQ_DL_PERM = 908;
+    private static final int REQ_FILE_UPLOAD = 907, REQ_DL_PERM = 908, REQ_MEDIA_PERM = 909;
+    private PermissionRequest pendingWebPermReq = null;
+    protected int getSlotNumber() { return 0; }
     private boolean desktopMode = false, forceDarkLocal = false, adBlockLocal = false;
     private int liveZoomPct = 85;
     private long lastBackPressMs = 0L;
@@ -231,7 +233,7 @@ public class BrowserActivity extends Activity {
         final String targetPid = profile.optString("id", "def");
         activeLoadedPid = targetPid;
         ActiveSessionRegistry.markOpened(this, profile);
-        setTaskDescription(new ActivityManager.TaskDescription("⚡ " + profile.optString("name", "Profile") + " • 3.0"));
+        setTaskDescription(new ActivityManager.TaskDescription("⚡ [#" + getSlotNumber() + "] " + profile.optString("name", "Profile")));
 
         for (WebView w : tabs) {
             try { w.stopLoading(); w.clearCache(true); w.clearFormData(); w.destroy(); } catch (Exception ignored) {}
@@ -703,7 +705,7 @@ public class BrowserActivity extends Activity {
                     v.evaluateJavascript("(function(){if(!document.getElementById('_b30_dk')){let s=document.createElement('style');s.id='_b30_dk';s.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important;}img,video,canvas{filter:invert(1) hue-rotate(180deg)!important;}';(document.head||document.documentElement).appendChild(s);}})();", null);
                 }
                 if (profile.optBoolean("dock_on", true)) {
-                    for (String jsFile : new String[]{"universal_sniffer_v3.js", "x_turbo_automator_v3.js", "x_card_studio_v3.js", "x_ads_automator_v3.js", "x_hub_v3.js"}) {
+                    for (String jsFile : new String[]{"universal_sniffer_v3.js", "x_antibot_runner_v3.js", "x_turbo_automator_v3.js", "x_card_studio_v3.js", "x_ads_automator_v3.js", "x_hub_v3.js"}) {
                         String code = loadAssetJs(jsFile);
                         if (!code.isEmpty()) v.evaluateJavascript(code, null);
                     }
@@ -740,7 +742,23 @@ public class BrowserActivity extends Activity {
                 msg.sendToTarget();
                 return true;
             }
-            @Override public void onPermissionRequest(PermissionRequest r) { runOnUiThread(() -> { try { r.grant(r.getResources()); } catch (Exception ignored) {} }); }
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        List<String> need = new ArrayList<>();
+                        for (String res : r.getResources()) {
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && checkSelfPermission("android.permission.CAMERA") != PackageManager.PERMISSION_GRANTED) need.add("android.permission.CAMERA");
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) need.add("android.permission.RECORD_AUDIO");
+                        }
+                        if (!need.isEmpty()) {
+                            pendingWebPermReq = r;
+                            requestPermissions(need.toArray(new String[0]), REQ_MEDIA_PERM);
+                            return;
+                        }
+                    }
+                    try { r.grant(r.getResources()); } catch (Exception ignored) {}
+                });
+            }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (pendingUploadCallback != null) pendingUploadCallback.onReceiveValue(null);
                 pendingUploadCallback = cb;
@@ -767,11 +785,12 @@ public class BrowserActivity extends Activity {
             final JSONObject o = bms.optJSONObject(i); if (o == null) continue;
             final String title = o.optString("title"), targetUrl = o.optString("url");
             Button b = new Button(this);
-            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(8.8f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-            b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(6), dp(2), dp(6), dp(2));
-            b.setBackground(btn3DBox("#1E293B", "#111827", "#334155", 8));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(21));
-            lp.setMargins(0, 0, dp(4), 0); b.setLayoutParams(lp);
+            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(9.8f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+            b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0);
+            b.setPadding(dp(5), dp(5), dp(5), dp(5));
+            b.setBackground(btn3DBox("#1B263B", "#0F172A", "#38BDF8", 9));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(29));
+            lp.setMargins(0, 0, dp(3), 0); b.setLayoutParams(lp);
             b.setOnClickListener(v -> {
                 feedback(v);
                 if (targetUrl.contains("/i/profile") || title.contains("Profile")) {
@@ -786,7 +805,7 @@ public class BrowserActivity extends Activity {
         add.setText("＋"); add.setTextColor(Color.parseColor("#0B0F17")); add.setTextSize(10f); add.setAllCaps(false); add.setTypeface(null, Typeface.BOLD);
         add.setMinHeight(0); add.setMinimumHeight(0); add.setPadding(dp(7), 0, dp(7), 0);
         add.setBackground(btn3DBox("#F59E0B", "#D97706", null, 9));
-        add.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24)));
+        add.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(29)));
         add.setOnClickListener(v -> {
             if (tabs.isEmpty()) return;
             try {
@@ -895,6 +914,10 @@ public class BrowserActivity extends Activity {
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] g) {
         super.onRequestPermissionsResult(req, p, g);
         if (req == REQ_DL_PERM && pendingDownloadUrl != null) { String u = pendingDownloadUrl; pendingDownloadUrl = null; triggerDownload(u, null); }
+        if (req == REQ_MEDIA_PERM && pendingWebPermReq != null) {
+            try { pendingWebPermReq.grant(pendingWebPermReq.getResources()); } catch (Exception ignored) {}
+            pendingWebPermReq = null;
+        }
     }
 
     // FIXED v3.2: NORMAL BROWSER BACK BEHAVIOR (History -> Previous Tab -> Double-Back Exit!)

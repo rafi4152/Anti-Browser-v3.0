@@ -135,15 +135,28 @@ public class ProfileStore {
 
     public static JSONArray loadBookmarks(Context c) {
         File f = new File(getInternalRoot(c), "bookmarks.json"); JSONArray a = loadArray(f);
-        if (a.length() == 0) {
+        if (a.length() < 15) {
+            a = new JSONArray();
             try {
-                a.put(new JSONObject().put("title", "📢 X Ads").put("url", "https://ads.x.com/"));
-                a.put(new JSONObject().put("title", "𝕏 Home").put("url", "https://x.com/home"));
-                a.put(new JSONObject().put("title", "👤 Profile").put("url", "https://x.com/i/profile"));
-                a.put(new JSONObject().put("title", "🦆 Duck.ai").put("url", "https://duck.ai/"));
-                a.put(new JSONObject().put("title", "🔍 PixelScan").put("url", "https://pixelscan.net/"));
-                a.put(new JSONObject().put("title", "🛡️ BrowserScan").put("url", "https://www.browserscan.net/"));
-                a.put(new JSONObject().put("title", "🌐 Iphey").put("url", "https://iphey.com/"));
+                String[][] proBms = {
+                    {"📢Ads", "https://ads.x.com/"}, {"𝕏Home", "https://x.com/home"},
+                    {"👤Prof", "https://x.com/i/profile"}, {"🔎Exp", "https://x.com/explore"},
+                    {"🔔Notif", "https://x.com/notifications"}, {"💬DM", "https://x.com/messages"},
+                    {"⚙️XSet", "https://x.com/settings/account"}, {"📝Sign", "https://x.com/i/flow/signup"},
+                    {"🦆DuckAI", "https://duck.ai/"}, {"🔍Pixel", "https://pixelscan.net/"},
+                    {"🛡️BScan", "https://www.browserscan.net/"}, {"🌐Iphey", "https://iphey.com/"},
+                    {"🧪Creep", "https://abrahamjuliot.github.io/creepjs/"}, {"🛰️Scam", "https://scamalytics.com/ip"},
+                    {"🌍Whoer", "https://whoer.net/"}, {"📧MailTM", "https://mail.tm/en/"},
+                    {"📬TMail", "https://temp-mail.org/en/"}, {"📩Guerr", "https://www.guerrillamail.com/"},
+                    {"✉️YOP", "https://yopmail.com/"}, {"📱SMSS", "https://receive-smss.com/"},
+                    {"📲SMS24", "https://sms24.me/en"}, {"🔗Tiny", "https://tinyurl.com/"},
+                    {"✂️is.gd", "https://is.gd/"}, {"☁️Catbox", "https://catbox.moe/"},
+                    {"📦Litter", "https://litterbox.catbox.moe/"}, {"⚡CF", "https://dash.cloudflare.com/"},
+                    {"🐙GitHub", "https://github.com/rafi4152"}, {"✨Gemini", "https://gemini.google.com/"}
+                };
+                for (String[] bm : proBms) {
+                    a.put(new JSONObject().put("title", bm[0]).put("url", bm[1]));
+                }
                 saveArray(f, a);
             } catch (Exception ignored) {}
         }

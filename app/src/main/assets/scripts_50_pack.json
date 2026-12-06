@@ -50,32 +50,32 @@
     "color": "#F59E0B",
     "scripts": [
       {
-        "name": "১১. সেফ ৫x অটো-লাইক (র‍্যান্ডম ডিলে)",
-        "code": "let bs=[...document.querySelectorAll('[data-testid=\"like\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.scrollIntoView({block:'center'});b.click();},(i+1)*1300));alert('❤️ '+bs.length+'টি লাইক চলছে...');"
+        "name": "১১. অ্যান্টি-বট কাস্টম অটো-লাইক (10/30/50/100+)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('like','অ্যান্টি-বট অটো-লাইক');"
       },
       {
-        "name": "১২. টার্বো ১০x ফাস্ট লাইক (ব্যানের আগে)",
-        "code": "let bs=[...document.querySelectorAll('[data-testid=\"like\"]')].slice(0,10);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*350));alert('🔥 ১০x টার্বো লাইক চালু!');"
+        "name": "১২. নিউ অ্যাকাউন্ট গ্রোথ মিক্স (Like+Bookmark+Follow)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('mix','নিউ অ্যাকাউন্ট গ্রোথ মিক্স');"
       },
       {
-        "name": "১৩. সেফ ৫x অটো-ফলো",
-        "code": "let bs=[...document.querySelectorAll('[data-testid$=\"-follow\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.scrollIntoView({block:'center'});b.click();},(i+1)*1600));alert('➕ '+bs.length+'টি ফলো চলছে...');"
+        "name": "১৩. অ্যান্টি-বট কাস্টম অটো-ফলো (10/30/50/100+)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('follow','অ্যান্টি-বট অটো-ফলো');"
       },
       {
-        "name": "১৪. সেফ ৫x অটো-বুকমার্ক",
-        "code": "let bs=[...document.querySelectorAll('[data-testid=\"bookmark\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*900));alert('🔖 '+bs.length+'টি বুকমার্ক চলছে...');"
+        "name": "১৪. অ্যান্টি-বট কাস্টম বুকমার্ক (10/30/50/100+)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('bookmark','অ্যান্টি-বট অটো-বুকমার্ক');"
       },
       {
-        "name": "১৫. কুইক ৩x অটো-রিপোস্ট (Retweet)",
-        "code": "let bs=[...document.querySelectorAll('[data-testid=\"retweet\"]')].slice(0,3);bs.forEach((b,i)=>setTimeout(()=>{b.click();setTimeout(()=>document.querySelector('[data-testid=\"retweetConfirm\"]')?.click(),260);},(i+1)*1800));alert('🔁 ৩x রিপোস্ট চলছে...');"
+        "name": "১৫. অ্যান্টি-বট কাস্টম রিপোস্ট / Retweet",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('retweet','অ্যান্টি-বট অটো-রিপোস্ট');"
       },
       {
-        "name": "১৬. আনলাইক ক্লিনার (৫টি আনলাইক)",
-        "code": "let bs=[...document.querySelectorAll('[data-testid=\"unlike\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*700));alert('💔 '+bs.length+'টি আনলাইক হয়েছে');"
+        "name": "১৬. অ্যান্টি-বট আনলাইক ক্লিনার (কাস্টম সংখ্যা)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('unlike','আনলাইক ক্লিনার');"
       },
       {
-        "name": "১৭. কুইক আনফলো (৫টি আনফলো)",
-        "code": "let bs=[...document.querySelectorAll('[data-testid$=\"-unfollow\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.click();setTimeout(()=>document.querySelector('[data-testid=\"confirmationSheetConfirm\"]')?.click(),250);},(i+1)*1400));alert('➖ ৫টি আনফলো চলছে...');"
+        "name": "১৭. অ্যান্টি-বট আনফলো ক্লিনার (কাস্টম সংখ্যা)",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('unfollow','আনফলো ক্লিনার');"
       },
       {
         "name": "১৮. অফলাইন AI ভাইরাল রিপ্লাই বসাও",
@@ -86,8 +86,8 @@
         "code": "let p=prompt('স্পিনট্যাক্স লেখো:','{Watch|Check} the full {clip|pack} {🔥|⚡}👇');if(p){let s=window.BrsrBridge?window.BrsrBridge.spinText(p):p;let tb=document.querySelector('[data-testid=\"tweetTextarea_0\"],[role=\"textbox\"]');if(tb){tb.focus();document.execCommand('insertText',false,s);}else if(window.BrsrBridge)window.BrsrBridge.copyText('Spun',s);}"
       },
       {
-        "name": "২০. কিওয়ার্ড ম্যাচ করে লাইক (টার্গেট নিশ)",
-        "code": "let kw=prompt('কিওয়ার্ড লেখো (যেমন: video / link / news):','');if(kw){let n=0;document.querySelectorAll('article').forEach(a=>{if(n<6&&a.innerText.toLowerCase().includes(kw.toLowerCase())){let b=a.querySelector('[data-testid=\"like\"]');if(b){setTimeout(()=>b.click(),++n*1100);}}});alert('🎯 কিওয়ার্ড লাইক: '+n+'টি');}"
+        "name": "২০. কিওয়ার্ড টার্গেট অ্যান্টি-বট লাইক",
+        "code": "if(window.__b33AntiBot)window.__b33AntiBot.open('like','কিওয়ার্ড টার্গেট অটো-লাইক');"
       }
     ]
   },

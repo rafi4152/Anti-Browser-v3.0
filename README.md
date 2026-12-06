@@ -1,20 +1,55 @@
-# ⚡ Anti Brsr 3.0 (Patch v3.1) — Native Android Anti-Detect & X Automation Suite
+# ⚡ Anti Brsr 3.0 (ভার্সন 3.3) — সম্পূর্ণ বাংলা A-to-Z গাইড ও ফিচার ডকুমেন্টেশন
 
-[![Engine](https://img.shields.io/badge/Engine-Android%20System%20WebView-10B981?style=for-the-badge)]()
-[![Core](https://img.shields.io/badge/Core-Native%20Java%2017-38BDF8?style=for-the-badge)]()
-[![Patch](https://img.shields.io/badge/Build-v3.1%20Master%20Fix-F59E0B?style=for-the-badge)]()
+[![Engine](https://img.shields.io/badge/ইঞ্জিন-Android%20System%20WebView-10B981?style=for-the-badge)]()
+[![Core](https://img.shields.io/badge/কোর-Native%20Java%2017-38BDF8?style=for-the-badge)]()
+[![Version](https://img.shields.io/badge/ভার্সন-3.3%20ProMax-F59E0B?style=for-the-badge)]()
 
-**Repository:** `https://github.com/rafi4152/Anti-Browser-v3.0`  
-**Package ID:** `com.rafi.antibrsr.v30`
+**রিপোজিটরি:** `https://github.com/rafi4152/Anti-Browser-v3.0`  
+**প্যাকেজ আইডি:** `com.rafi.antibrsr.v30`
 
 ---
 
-## 🔥 What's Fixed & Upgraded in v3.1
-- **Modern Layered Dark UI (Zero Clutter):** Clean Material-inspired Obsidian-Slate interface (`#0B0F17` / `#161F30` / `#263349`) with a live **GoLogin-style Top Summary Dashboard** (Total, Running, LIVE, DEAD, Token counts), full app title visibility, and crisp contrast across all themes.
-- **Zero Cross-Profile Session Leaks (Async Cookie Isolation):** `CookieVaultEngine` now waits for Android's asynchronous `CookieManager.removeAllCookies(...)` callback to complete before importing the active profile's cookies and loading the URL—eliminating accidental login bleed between Profile #1 and Profile #2.
-- **Live SPA URL Bar Sync + Wide URL Box:** Full-width, taller URL bar inside `BrowserActivity` hooked into `doUpdateVisitedHistory`, `history.pushState`, `replaceState`, and `popstate` so navigating to any X profile, post, or video immediately updates the address bar.
-- **Exact-Video MP4 Grabber (Max 3 Links, Zero Feed Noise):** Intercepts GraphQL tweets mapped strictly by `tweet_id` + pressed `<article>` React Fiber, returning at most **3 highest-resolution working MP4 links** for the exact clicked video with **▶ Play**, **📋 Copy**, and **📥 Download**.
-- **Accurate X Live/Dead Checker:** Parses real JSON responses from FxTwitter & VxTwitter to verify `screen_name` and error codes—dead or non-existent accounts are accurately flagged `DEAD` instead of false `LIVE`.
-- **Native-Cloaked 12-Vector Stealth (`Function.prototype.toString`):** Masks WebGL GPU Vendor/Renderer, Canvas 2D, AudioBuffer, `navigator.userAgentData`, Timezone, Language, Screen/DPR, Cores, and RAM with native-code `toString()` cloaking and 1-tap `Full Stealth` ↔ `X-Safe` switching.
-- **Global All-Profile Auto-Apply Settings Tab:** Replaced the broken free proxy scraper with a clean **Global Settings & VPN/SIM IP Hub**—edit once (Zoom %, Start URL, Stealth, Automation Speed, Dock, Max Open Limit) and auto-apply to ALL profiles in 1 tap without manually selecting.
-- **50 Working Scripts (5 Categories × 10 Cards):** Dedicated `📜 50 স্ক্রিপ্ট` button on the bottom bar; `NEXT ID` moved safely to the bottom of the 3-dot menu; bookmarks include `X Ads`, `X Home`, **`👤 Profile`**, `🦆 Duck.ai`, `🔍 PixelScan`, `🛡️ BrowserScan`, and `🌐 Iphey`.
+## 🌟 Anti Brsr 3.0 কী এবং কেন এটি আলাদা?
+**Anti Brsr 3.0 (v3.3)** হলো একটি সুপার-ফাস্ট, লাইটওয়েট ও নেটিভ অ্যান্ড্রয়েড অ্যান্টি-ডিটেক্ট ব্রাউজার এবং X (Twitter) অটোমেশন স্যুট—যা বিশেষভাবে মোবাইল-ফার্স্ট মার্কেটিং, মাল্টি-অ্যাকাউন্ট ম্যানেজমেন্ট ও হাই-স্পিড ওয়ার্কফ্লোর জন্য তৈরি।
+
+---
+
+## 🚀 A-to-Z মূল ফিচার ও সমাধানসমূহ (v3.3)
+
+### ১. 🧩 ক্লোনার অ্যাপের মতো ১০টি আলাদা ব্যাকগ্রাউন্ড প্রসেস (`:slot1` – `:slot10`)
+* মেইন কন্ট্রোলার অ্যাপের বাইরে **১০টি আলাদা প্রোফাইল একসাথে আলাদা উইন্ডো হিসেবে ব্যাকগ্রাউন্ডে লাইভ** রাখা যায়!
+* প্রতিটি স্লটের জন্য আলাদা অ্যান্ড্রয়েড OS প্রসেস ও `WebView.setDataDirectorySuffix("iso_slot_N")` থাকায় **১ নং প্রোফাইলের কুকি বা `@username` কখনোই ২ নং প্রোফাইলে মিশবে না**।
+* `🏠` হোম বা ডাবল-ব্যাক চাপলে প্রোফাইল কেটে রিফ্রেশ হয় না—আবার ঢুকলেই আগের জায়গা থেকে ১ সেকেন্ডে রিজিউম হয়।
+
+### ২. ⚡ অ্যান্টি-বট কাস্টম কাউন্ট অটোমেশন পপআপ (`10 / 30 / 50 / 70 / 100` + কাস্টম)
+* **📜 ৫০টি ওয়ার্কিং স্ক্রিপ্ট** (৫ ক্যাটাগরি × ১০ কার্ড)-এর ভেতরে অটো-লাইক, ফলো, বুকমার্ক, রিপোস্ট, আনলাইক, আনফলো এবং **নিউ অ্যাকাউন্ট গ্রোথ মিক্স**-এ কাস্টম পপআপ দেওয়া আছে।
+* পপআপে `10`, `30`, `50`, `70`, `100` প্রিসেট ছাড়াও হাত দিয়ে যেকোনো সংখ্যা ও কিওয়ার্ড লেখা যায়।
+* **অ্যান্টি-বট হিউম্যান ডিলে:** প্রতি অ্যাকশনে র‍্যান্ডম `1.3s – 3.0s` ডিলে, প্রতি ৬ অ্যাকশন পরপর স্বাভাবিক `3.2s – 6.0s` রিডিং পজ, এবং **লিংক-ক্লিক প্রোটেকশন** (ভুল করেও কোনো লিংকে ক্লিক করবে না)।
+
+### ৩. 🔑 স্মার্ট ক্রেডেনশিয়াল পার্সার ও প্রি-লগইন লাইভ/ডেড চেকার
+* ভল্ট, বাল্ক ইমপোর্ট বা কুকি ভল্ট—যেকোনো জায়গায় সরাসরি **`username.password.authtoken`**, `user:pass:token`, বা **শুধু `authtoken`** পেস্ট করলেই `auth_token=...;` ও ইউজার-পাস অটোমেটিক জায়গামতো বসে যাবে।
+* প্রোফাইলে ঢোকার আগেই ব্যাকগ্রাউন্ড API দিয়ে **`@username` ফেচ + LIVE / 🔴 DEAD (Suspended/Locked)** যাচাই করে দেয়, যাতে সাসপেন্ড আইডিতে ঢুকে ফ্রেশ IP নষ্ট না হয়।
+
+### ৪. 🛡️ ক্লিন নেটিভ স্টিলথ (No "Masking Detected") ও ১২-ভেক্টর কন্ট্রোল
+* ডিফল্টে **Clean Native Mode** চালু থাকে যাতে PixelScan-এ "Masking Detected" না আসে।
+* প্রয়োজনে স্টিলথ রুম থেকে ১ ক্লিকে ১২-ভেক্টর মাস্কিং (WebGL, Canvas, Audio, WebRTC, TZ, Lang) ও ১৯০+ আসল অ্যান্ড্রয়েড ডিভাইস UA রোটেশন করা যায়।
+
+### ৫. 🎬 এক্সাক্ট ভিডিও/ছবি ডাউনলোডার + ইনস্ট্যান্ট মেটাডেটা/হ্যাশ ক্লিনার
+* **শুধুমাত্র সরাসরি ছবি বা ভিডিওর ওপর চাপ দিয়ে ধরলেই** (টেক্সট কপি করতে কোনো বাধা দেবে না!) **🔥 HIGH → ⚡ MEDIUM → 🪶 LOW** অর্ডারে সর্বোচ্চ ৩টি ওয়ার্কিং লিংক আসবে।
+* **X Ads / Video Card MP4** সহ সব সাইটের ভিডিও ও HD ছবি ডাউনলোড হয়।
+* ছবি নামার সাথে সাথে **EXIF/মেটাডেটা সম্পূর্ণ মুছে** ফ্রেশ JPEG হয় এবং বড় MP4 ভিডিওতেও মিলিসেকেন্ডে র‍্যান্ডম `free` অ্যাটম বসে নতুন ইউনিক হ্যাশ তৈরি হয়।
+* প্রতিটি ডাউনলোড মেইন স্টোরেজের **`⚡Anti-Brsr-3.0-Downloads⚡`** ফোল্ডারে সেভ হয় এবং স্ট্যাটাস বারে **লাইভ ডাউনলোড নোটিফিকেশন** দেখায়।
+
+### ৬. 🧰 পারসিস্টেন্ট ফ্লোটিং পপআপ + 🎯 X Ads Auto-Setup + 🤖 আইসোলেটেড AI Studio
+* ব্রাউজারের ওপরের **`🧰` বাটন** চাপলে ফ্লোটিং পপআপে **১২+ Temp Mail/Number সাইট + ৫-API লিংক শর্টনার** ওপেন হয়—ট্যাব বদলালেও বা রিফ্রেশ দিলেও এটি কাটে না।
+* **`🎯 X Ads Auto-Setup`** দিয়ে র‍্যান্ডম কান্ট্রি/Continue/Skip অটোমেশন এবং ৪৯ লাখ স্পিনট্যাক্স কম্বিনেশনে `x.com` দিয়ে ৩টি সেফ ওয়ার্মআপ পোস্ট করা যায়।
+* আলাদা **`:ai_studio`** প্রসেসে Gemini, ChatGPT, Claude, Grok, DeepSeek ও Duck.ai স্থায়ীভাবে লগইন থাকে।
+
+### ৭. ✨ ফুল-কার্ড DJ পার্টি লাইটিং, বাউন্সি অ্যানিমেশন ও অন-ডিমান্ড পারমিশন
+* প্রতিটি প্রোফাইল কার্ড, HUD ও ২-কলাম Dev/SuperKit গ্রিডে ৬০fps+ **ফুল-বক্স DJ লাইটিং কালার অ্যানিমেশন** ও বাটনে ক্লিক করলে বাউন্সি জাম্প ইফেক্ট।
+* অপ্রয়োজনে শুরুতেই ক্যামেরা বা মাইক্রোফোন পারমিশন চায় না—শুধু ওয়েবসাইটে দরকার হলেই অন-ডিমান্ড চাইবে।
+
+---
+
+## 📦 অটোমেটিক ক্লাউড APK বিল্ড
+এই রিপোজিটরির `main` ব্রাঞ্চে যেকোনো আপডেট পুশ করলেই GitHub Actions (`.github/workflows/build-v30.yml`) স্বয়ংক্রিয়ভাবে নতুন **`Anti_Brsr_3.0.apk`** তৈরি করে **Releases** সেকশনে প্রকাশ করে।
