@@ -1,0 +1,39 @@
+name: Build Anti Brsr 3.0 ProMax
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build Anti Brsr 3.0 APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Prepare Output APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Anti_Brsr_3.0.apk
+          ls -lh Anti_Brsr_3.0.apk
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v3.0-pm${{ github.run_number }}" Anti_Brsr_3.0.apk \
+            --title "Anti Brsr 3.0 ProMax (Build #${{ github.run_number }})" \
+            --notes "3-Part Native Android System WebView Suite • Default 85% Zoom (Customizable 50-130%) • Isolated :ai_studio Process • 12-Vector GoLogin Stealth + X-Safe Default • Offline AI + Fingerprint Databases • Turbo X Automation + Pause-on-Challenge • Smart Batch Chunking • 15-Point App Hospital" \
+            --latest
