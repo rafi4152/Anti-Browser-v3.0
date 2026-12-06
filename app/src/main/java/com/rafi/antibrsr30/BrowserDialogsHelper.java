@@ -92,7 +92,7 @@ public class BrowserDialogsHelper {
             t2.setText("👉 ট্যাপ করো ১০টি ওয়ার্কিং স্ক্রিপ্ট দেখতে");
             t2.setTextColor(Color.parseColor(col));
             t2.setTextSize(10.8f);
-            t2.setPadding(0, dp(3), 0, 0);
+            t2.setPadding(0, dp(act, 3), 0, 0);
 
             card.addView(t1);
             card.addView(t2);
