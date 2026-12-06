@@ -203,6 +203,81 @@ public class AllInOneTools {
     }
 
     // 3-API MULTI-FALLBACK TEMP IMAGE / VIDEO / FILE UPLOADER (Litterbox 24h -> Catbox -> 0x0.st)
+    // SELECTABLE HOST OR ALL-HOSTS MULTI-MIRROR UPLOADER (Litterbox, Catbox, 0x0.st, TmpFiles.org)
+    public static String uploadTempFileToHost(Context ctx, Uri fileUri, String fileName, String hostMode) {
+        String mode = (hostMode == null || hostMode.isEmpty()) ? "AUTO" : hostMode.toUpperCase();
+        if ("ALL".equals(mode)) {
+            StringBuilder sb = new StringBuilder("☁️ সব সাইটে আপলোড রেজাল্ট:\n\n");
+            String[] hosts = {"LITTERBOX", "CATBOX", "0X0", "TMPFILES"};
+            int ok = 0;
+            for (String h : hosts) {
+                String res = uploadSingleHost(ctx, fileUri, fileName, h);
+                if (res.startsWith("http")) ok++;
+                sb.append("• ").append(h).append(":\n").append(res).append("\n\n");
+            }
+            return ok > 0 ? sb.toString().trim() : "ERROR: কোনো সার্ভারেই আপলোড হয়নি (নেট/ফাইল সাইজ চেক করো)";
+        }
+        if ("LITTERBOX".equals(mode) || "CATBOX".equals(mode) || "0X0".equals(mode) || "TMPFILES".equals(mode)) {
+            return uploadSingleHost(ctx, fileUri, fileName, mode);
+        }
+        for (String h : new String[]{"LITTERBOX", "CATBOX", "0X0", "TMPFILES"}) {
+            String r = uploadSingleHost(ctx, fileUri, fileName, h);
+            if (r.startsWith("http")) return r;
+        }
+        return "ERROR: ৪টি আপলোড সার্ভারই ব্যর্থ হয়েছে!";
+    }
+
+    private static String uploadSingleHost(Context ctx, Uri fileUri, String fileName, String host) {
+        try {
+            String ep = "https://litterbox.catbox.moe/resources/internals/api.php";
+            String field = "fileToUpload";
+            if ("CATBOX".equals(host)) { ep = "https://catbox.moe/user/api.php"; field = "fileToUpload"; }
+            else if ("0X0".equals(host)) { ep = "https://0x0.st"; field = "file"; }
+            else if ("TMPFILES".equals(host)) { ep = "https://tmpfiles.org/api/v1/upload"; field = "file"; }
+
+            String b = "----AntiBrsr33B" + System.currentTimeMillis();
+            HttpURLConnection conn = (HttpURLConnection) new URL(ep).openConnection();
+            conn.setDoOutput(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(45000);
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("User-Agent", "curl/8.6");
+            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + b);
+            DataOutputStream dos = new DataOutputStream(conn.getOutputStream());
+            if ("LITTERBOX".equals(host) || "CATBOX".equals(host)) {
+                dos.writeBytes("--" + b + "\r\nContent-Disposition: form-data; name=\"reqtype\"\r\n\r\nfileupload\r\n");
+                if ("LITTERBOX".equals(host)) dos.writeBytes("--" + b + "\r\nContent-Disposition: form-data; name=\"time\"\r\n\r\n24h\r\n");
+            }
+            dos.writeBytes("--" + b + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + fileName + "\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+            InputStream is = ctx.getContentResolver().openInputStream(fileUri);
+            if (is == null) return "ERROR: ফাইল পড়া যাচ্ছে না!";
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = is.read(buf)) > 0) dos.write(buf, 0, n);
+            is.close();
+            dos.writeBytes("\r\n--" + b + "--\r\n");
+            dos.flush(); dos.close();
+            if (conn.getResponseCode() == 200) {
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln);
+                br.close();
+                String body = sb.toString().trim();
+                if ("TMPFILES".equals(host) && body.startsWith("{")) {
+                    JSONObject j = new JSONObject(body);
+                    JSONObject d = j.optJSONObject("data");
+                    String u = d != null ? d.optString("url", "") : "";
+                    if (u.startsWith("http")) return u.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+                }
+                if (body.startsWith("http")) return body;
+            }
+            return "ERROR (" + host + " HTTP " + conn.getResponseCode() + ")";
+        } catch (Exception e) {
+            return "ERROR (" + host + "): " + e.getMessage();
+        }
+    }
+
     public static String uploadTempFile(Context ctx, Uri fileUri, String fileName) {
         String[] endpoints = {
             "https://litterbox.catbox.moe/resources/internals/api.php",

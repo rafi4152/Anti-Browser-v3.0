@@ -10,6 +10,7 @@ import java.util.Random;
 
 public class BarakahHudEngine {
     private static final String[] RANKS = { "🌱 মুজাহিদ", "⚡ হ্যাসলার", "🎯 স্নাইপার", "💎 কমান্ডার", "👑 সুলতান", "🏆 চ্যাম্পিয়ন" };
+    private static final long AUTO_REFRESH_MS = 15L * 60L * 1000L; // 15 minutes idle auto-refresh!
     private static JSONArray CACHED_QUOTES = null;
     private static final String[] FALLBACK_QUOTES = {
         "🤲 বিছমিল্লাহ! আউযুবিল্লাহি মিনাশ শাইতানির রাজিম — অলসতা ঝেড়ে ফেল, আজই গেম বদলাবে! 🚀",
@@ -51,6 +52,49 @@ public class BarakahHudEngine {
     public static int getQuoteCount(Context c) {
         JSONArray a = loadAssetQuotes(c);
         return a.length() > 0 ? a.length() : FALLBACK_QUOTES.length;
+    }
+
+    // SMART QUOTE ENGINE: Stays fixed until user clicks "পড়েছি ✅" OR 15 mins idle! Each quote capped at max 3 views!
+    public static String getCurrentOrIdleRefreshQuote(Context c) {
+        SharedPreferences p = sp(c);
+        int idx = p.getInt("bh_cur_q_idx", -1);
+        long lastTs = p.getLong("bh_cur_q_ts", 0L);
+        long now = System.currentTimeMillis();
+        if (idx < 0 || (now - lastTs) >= AUTO_REFRESH_MS) {
+            return advanceQuoteOnRead(c, false);
+        }
+        return getQuote(c, idx);
+    }
+
+    public static String advanceQuoteOnRead(Context c, boolean awardXp) {
+        SharedPreferences p = sp(c);
+        int total = Math.max(1, getQuoteCount(c));
+        Random rng = new Random();
+        int chosen = rng.nextInt(total);
+        try {
+            JSONObject seen = new JSONObject(p.getString("bh_q_seen", "{}"));
+            // Pick a fresh quote that has been seen < 3 times!
+            for (int tries = 0; tries < 40; tries++) {
+                int cand = rng.nextInt(total);
+                if (seen.optInt(String.valueOf(cand), 0) < 3) {
+                    chosen = cand;
+                    break;
+                }
+            }
+            if (seen.length() > Math.max(50, total - 20)) {
+                seen = new JSONObject(); // Reset cycle only after user read almost all 1,100+ quotes!
+            }
+            seen.put(String.valueOf(chosen), seen.optInt(String.valueOf(chosen), 0) + 1);
+            p.edit()
+             .putInt("bh_cur_q_idx", chosen)
+             .putLong("bh_cur_q_ts", System.currentTimeMillis())
+             .putString("bh_q_seen", seen.toString())
+             .apply();
+        } catch (Exception ignored) {
+            p.edit().putInt("bh_cur_q_idx", chosen).putLong("bh_cur_q_ts", System.currentTimeMillis()).apply();
+        }
+        if (awardXp) awardAction(c, 10, "Motivation Read");
+        return getQuote(c, chosen);
     }
 
     public static String getQuote(Context c, int idx) {

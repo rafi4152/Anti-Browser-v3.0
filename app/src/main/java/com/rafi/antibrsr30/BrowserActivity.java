@@ -460,27 +460,15 @@ public class BrowserActivity extends Activity {
         tabMail.addView(etMail); tabMail.addView(mBtns); tabMail.addView(tvOtp);
 
         ScrollView siteSv = new ScrollView(this);
-        siteSv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(115)));
-        LinearLayout siteList = new LinearLayout(this); siteList.setOrientation(LinearLayout.VERTICAL);
-        String[][] providers = {
-            {"📧 Mail.tm (High Trust)", "https://mail.tm/en/"}, {"📧 Temp-Mail.org", "https://temp-mail.org/en/"},
-            {"📧 GuerrillaMail", "https://www.guerrillamail.com/"}, {"📧 YOPmail", "https://yopmail.com/"},
-            {"📧 10MinuteMail", "https://10minutemail.com/"}, {"📧 EmailOnDeck", "https://www.emailondeck.com/"},
-            {"📧 Mohmal", "https://www.mohmal.com/en"}, {"📧 TempMailo", "https://tempmailo.com/"},
-            {"📱 Receive-SMSS (Free No.)", "https://receive-smss.com/"}, {"📱 SMS24.me (Free No.)", "https://sms24.me/en"},
-            {"📱 Quackr.io (Free No.)", "https://quackr.io/temporary-numbers"}, {"📱 AnonymSMS (Free No.)", "https://anonymsms.com/"}
-        };
-        for (int i = 0; i < providers.length; i += 2) {
-            LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(0, dp(2), 0, dp(2));
-            final String u1 = providers[i][1];
-            r.addView(smallPopBtn(providers[i][0], "#1E293B", v -> createNewTab(providers[0][0].substring(0, 6), u1, true)));
-            if (i + 1 < providers.length) {
-                final String u2 = providers[i + 1][1];
-                r.addView(smallPopBtn(providers[i + 1][0], "#1E293B", v -> createNewTab("Temp", u2, true)));
-            }
-            siteList.addView(r);
-        }
+        siteSv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(118)));
+        final LinearLayout siteList = new LinearLayout(this); siteList.setOrientation(LinearLayout.VERTICAL);
+        populateTempSitesGrid(siteList);
         siteSv.addView(siteList); tabMail.addView(siteSv);
+
+        Button bEditSites = smallPopBtn("✏️ মেইল/নাম্বার সাইট ম্যানুয়ালি এডিট করো", "#6366F1", v -> showEditTempSitesDialog(siteList));
+        LinearLayout.LayoutParams eslp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        eslp.setMargins(0, dp(5), 0, 0); bEditSites.setLayoutParams(eslp);
+        tabMail.addView(bEditSites);
 
         // TAB 2: Persistent 5-API Link Shortener
         final EditText etLong = new EditText(this); etLong.setHint("লম্বা অফার লিংক পেস্ট করো..."); etLong.setTextColor(Color.WHITE); etLong.setHintTextColor(Color.parseColor("#64748B"));
@@ -501,6 +489,61 @@ public class BrowserActivity extends Activity {
 
         panel.addView(tabMail); panel.addView(tabShort);
         return panel;
+    }
+
+
+    private void populateTempSitesGrid(LinearLayout siteList) {
+        siteList.removeAllViews();
+        JSONArray arr = ProfileStore.loadTempSites(this);
+        for (int i = 0; i < arr.length(); i += 2) {
+            LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(0, dp(2), 0, dp(2));
+            JSONObject o1 = arr.optJSONObject(i);
+            if (o1 != null) {
+                final String n1 = o1.optString("name", "Mail"), u1 = o1.optString("url", "https://mail.tm/");
+                r.addView(smallPopBtn(n1, "#1E293B", v -> createNewTab(n1.length() > 8 ? n1.substring(0, 8) : n1, u1, true)));
+            }
+            if (i + 1 < arr.length()) {
+                JSONObject o2 = arr.optJSONObject(i + 1);
+                if (o2 != null) {
+                    final String n2 = o2.optString("name", "Temp"), u2 = o2.optString("url", "https://temp-mail.org/");
+                    r.addView(smallPopBtn(n2, "#1E293B", v -> createNewTab(n2.length() > 8 ? n2.substring(0, 8) : n2, u2, true)));
+                }
+            }
+            siteList.addView(r);
+        }
+    }
+
+    private void showEditTempSitesDialog(final LinearLayout siteList) {
+        JSONArray arr = ProfileStore.loadTempSites(this);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null) sb.append(o.optString("name")).append("|").append(o.optString("url")).append("\n");
+        }
+        final EditText et = new EditText(this);
+        et.setHint("প্রতি লাইনে: নাম|https://site.com");
+        et.setText(sb.toString().trim());
+        et.setMinLines(8); et.setTextSize(11.5f);
+        new android.app.AlertDialog.Builder(this).setTitle("✏️ টেম্প মেইল/নাম্বার সাইট এডিট")
+            .setView(et)
+            .setPositiveButton("সেভ করো ✅", (d, w) -> {
+                JSONArray next = new JSONArray();
+                for (String line : et.getText().toString().split("\n")) {
+                    String s = line.trim(); if (s.isEmpty()) continue;
+                    String[] p = s.split("\\|", 2);
+                    try {
+                        String nm = p.length > 1 ? p[0].trim() : "📧 Site";
+                        String ul = p.length > 1 ? p[1].trim() : p[0].trim();
+                        if (!ul.startsWith("http")) ul = "https://" + ul;
+                        next.put(new JSONObject().put("name", nm).put("url", ul));
+                    } catch (Exception ignored) {}
+                }
+                if (next.length() > 0) {
+                    ProfileStore.saveTempSites(this, next);
+                    populateTempSitesGrid(siteList);
+                    Toast.makeText(this, "✅ " + next.length() + "টি সাইট সেভ হয়েছে!", Toast.LENGTH_SHORT).show();
+                }
+            }).setNegativeButton("বাতিল", null).show();
     }
 
     private Button smallPopBtn(String txt, String hex, View.OnClickListener click) {
@@ -548,18 +591,18 @@ public class BrowserActivity extends Activity {
         Button bGo = new Button(this);
         bGo.setText("Go"); bGo.setTextColor(Color.parseColor("#0B0F17")); bGo.setTextSize(11f); bGo.setTypeface(null, Typeface.BOLD); bGo.setAllCaps(false);
         bGo.setMinHeight(0); bGo.setMinimumHeight(0); bGo.setPadding(dp(8), 0, dp(8), 0);
-        bGo.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 9));
+        bGo.setBackground(UiTheme3D.make3DButton(this, "#00E5FF", "#0284C7", "#E0F2FE", 9));
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(40), dp(34)); glp.setMargins(dp(4), 0, dp(3), 0); bGo.setLayoutParams(glp);
 
         Button bPop = new Button(this);
         bPop.setText("🧰"); bPop.setTextSize(13f); bPop.setMinHeight(0); bPop.setMinimumHeight(0); bPop.setPadding(0, 0, 0, 0);
-        bPop.setBackground(btn3DBox("#10B981", "#059669", null, 9));
+        bPop.setBackground(UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#D1FAE5", 9));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(34), dp(34)); plp.setMargins(0, 0, dp(3), 0); bPop.setLayoutParams(plp);
         bPop.setOnClickListener(v -> { feedback(v); toggleFloatingToolsPopup(); });
 
         Button bMenu = new Button(this);
         bMenu.setText("⋮"); bMenu.setTextColor(Color.WHITE); bMenu.setTextSize(16); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0); bMenu.setPadding(0, 0, 0, 0);
-        bMenu.setBackground(btn3DBox("#1E293B", "#0F172A", "#38BDF8", 9));
+        bMenu.setBackground(UiTheme3D.make3DButton(this, "#7C3AED", "#4C1D95", "#DDD6FE", 9));
         bMenu.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
         urlRow.addView(etUrl); urlRow.addView(bGo); urlRow.addView(bPop); urlRow.addView(bMenu);
 
@@ -595,13 +638,19 @@ public class BrowserActivity extends Activity {
 
         LinearLayout bot = new LinearLayout(this);
         bot.setOrientation(LinearLayout.HORIZONTAL);
-        bot.setBackgroundColor(Color.parseColor(DevConfigStore.bgBar(this)));
-        bot.setPadding(dp(5), dp(5), dp(5), dp(6));
-        bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.62f, v -> onBackPressed()));
-        bot.addView(botBtn("🏠", "#1E293B", "#0F172A", Color.parseColor("#38BDF8"), 0.68f, v -> minimizeToControllerRoom()));
-        bot.addView(botBtn("🎬 X Video Card", "#8B5CF6", "#6D28D9", Color.WHITE, 1.72f, v -> launchCardStudio()));
-        bot.addView(botBtn("🍪ভল্ট", "#1E293B", "#0F172A", Color.parseColor("#F59E0B"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
-        bot.addView(botBtn("📜50স্ক্রিপ্ট", "#10B981", "#059669", Color.parseColor("#0B0F17"), 1.18f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
+        bot.setBackgroundColor(Color.parseColor("#060B16"));
+        bot.setPadding(dp(4), dp(5), dp(4), dp(6));
+        bot.addView(botBtn("◀", "#334155", "#0F172A", Color.WHITE, 0.62f, v -> onBackPressed()));
+        bot.addView(botBtn("🏠", "#0284C7", "#075985", Color.WHITE, 0.68f, v -> minimizeToControllerRoom()));
+        bot.addView(botBtn("🎬Card", "#A855F7", "#6B21A8", Color.WHITE, 1.05f, v -> launchCardStudio()));
+        bot.addView(botBtn("🤖AI", "#6366F1", "#3730A3", Color.WHITE, 0.85f, v -> {
+            Intent ai = new Intent(this, AiWebActivity.class);
+            ai.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(ai);
+        }));
+        bot.addView(botBtn("⚡হাব", "#F59E0B", "#B45309", Color.parseColor("#060B16"), 0.88f, v -> evalActiveJs("if(window.__b30ToggleHub)window.__b30ToggleHub();else alert('হাব লোড হচ্ছে...');")));
+        bot.addView(botBtn("🍪ভল্ট", "#EC4899", "#9D174D", Color.WHITE, 0.90f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
+        bot.addView(botBtn("📜50", "#00E676", "#047857", Color.parseColor("#060B16"), 0.85f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
 
         root.addView(top); root.addView(centerStack); root.addView(bot);
         setContentView(root);
@@ -612,9 +661,9 @@ public class BrowserActivity extends Activity {
 
     private Button botBtn(String t, String tH, String bH, int tc, float w, View.OnClickListener click) {
         Button b = new Button(this);
-        b.setText(t); b.setTextColor(tc); b.setTextSize(10.5f); b.setTypeface(null, Typeface.BOLD);
-        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(8), dp(2), dp(8));
-        b.setBackground(btn3DBox(tH, bH, "#263349", 9));
+        b.setText(t); b.setTextColor(tc); b.setTextSize(10.2f); b.setTypeface(UiTheme3D.FONT_TITLE);
+        b.setAllCaps(false); b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(2), dp(9), dp(2), dp(9));
+        b.setBackground(UiTheme3D.make3DButton(this, tH, bH, "#88FFFFFF", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w);
         lp.setMargins(dp(2), 0, dp(2), 0);
         b.setLayoutParams(lp);
@@ -715,7 +764,7 @@ public class BrowserActivity extends Activity {
                         JSONArray gs = ProfileStore.loadGlobalScripts(getApplicationContext());
                         for (int i = 0; i < gs.length(); i++) {
                             JSONObject sc = gs.optJSONObject(i);
-                            if (sc != null && sc.optBoolean("enabled", true) && !sc.optString("code").trim().isEmpty()) {
+                            if (sc != null && sc.optBoolean("enabled", false) && !sc.optString("code").trim().isEmpty()) {
                                 v.evaluateJavascript("try{" + sc.optString("code") + "}catch(e){}", null);
                             }
                         }
@@ -785,12 +834,12 @@ public class BrowserActivity extends Activity {
             final JSONObject o = bms.optJSONObject(i); if (o == null) continue;
             final String title = o.optString("title"), targetUrl = o.optString("url");
             Button b = new Button(this);
-            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(9.8f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
+            b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(10.2f); b.setAllCaps(false); b.setTypeface(UiTheme3D.FONT_TITLE);
             b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0);
-            b.setPadding(dp(5), dp(5), dp(5), dp(5));
-            b.setBackground(btn3DBox("#1B263B", "#0F172A", "#38BDF8", 9));
+            b.setPadding(dp(9), dp(4), dp(9), dp(4));
+            b.setBackground(UiTheme3D.make3DButton(this, "#1E3A5F", "#0F172A", "#00E5FF", 9));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(29));
-            lp.setMargins(0, 0, dp(3), 0); b.setLayoutParams(lp);
+            lp.setMargins(0, 0, dp(4), 0); b.setLayoutParams(lp);
             b.setOnClickListener(v -> {
                 feedback(v);
                 if (targetUrl.contains("/i/profile") || title.contains("Profile")) {

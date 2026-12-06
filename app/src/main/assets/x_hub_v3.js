@@ -145,11 +145,11 @@
     wrap.id = "_b30_dock";
     wrap.style.cssText = "position:fixed;right:10px;bottom:86px;z-index:2147483647;font-family:system-ui,sans-serif;touch-action:none;max-width:95vw;";
     wrap.innerHTML = `
-      <div style="display:flex;gap:5px;justify-content:flex-end;">
-        <div id="_b30_ai_fab" style="background:linear-gradient(135deg,#0284C7,#9333EA);color:#fff;font-weight:900;font-size:11px;padding:7px 10px;border-radius:20px;box-shadow:0 4px 16px rgba(147,51,234,0.65);cursor:pointer;user-select:none;">🤖 AI</div>
-        <div id="_b30_fab" style="background:linear-gradient(135deg,#00E676,#FACC15);color:#000;font-weight:900;font-size:11px;padding:7px 12px;border-radius:20px;box-shadow:0 4px 18px rgba(0,230,118,0.65);cursor:move;user-select:none;">⚡ 3.0</div>
+      <div style="display:none !important;">
+        <div id="_b30_ai_fab">🤖 AI</div>
+        <div id="_b30_fab">⚡ 3.0</div>
       </div>
-      <div id="_b30_panel" style="display:none;width:294px;max-width:93vw;background:#111827;color:#F8FAFC;border:1.5px solid #38BDF8;border-radius:14px;padding:9px;margin-top:6px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-size:11px;touch-action:auto;">
+      <div id="_b30_panel" style="display:none;width:294px;max-width:93vw;background:linear-gradient(145deg,#0B4F8A,#08284B,#051426);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:9px;margin-top:6px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-size:11px;touch-action:auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #14532D;">
           <b style="color:#FACC15;font-size:11.5px;">⚡ Anti Brsr 3.0 ProMax হাব</b>
           <span id="_b30_close" style="color:#F43F5E;font-weight:900;padding:2px 6px;cursor:pointer;">✕</span>
@@ -304,7 +304,8 @@
     fab.addEventListener("touchend", () => { const c = clamp(parseFloat(wrap.style.right), parseFloat(wrap.style.bottom)); if (dr) localStorage.setItem("_b30_pos", JSON.stringify(c)); });
     fab.addEventListener("click", () => { if (!dr) { panel.style.display = panel.style.display === "none" ? "block" : "none"; clamp(parseFloat(wrap.style.right), parseFloat(wrap.style.bottom)); } });
     aiFab.onclick = () => { if (window.BrsrBridge) window.BrsrBridge.openAiStudio(); };
-    document.getElementById("_b30_close").onclick = () => { panel.style.display = "none"; clamp(parseFloat(wrap.style.right), parseFloat(wrap.style.bottom)); };
+    document.getElementById("_b30_close").onclick = () => { panel.style.display = "none"; };
+    window.__b30ToggleHub = () => { panel.style.display = panel.style.display === "none" ? "block" : "none"; wrap.style.right = "10px"; wrap.style.bottom = "14px"; };
 
     const allTabs = ["_bb_id","_bb_au","_bb_cd","_bb_ai","_bb_vd","_bb_dv","_bb_kt","_bb_cl"];
     const showTab = (id) => allTabs.forEach(b => { const e = document.getElementById(b); if (e) e.style.display = b === id ? "block" : "none"; });

@@ -10,6 +10,14 @@ import java.util.Random;
 public class FingerprintDatabase {
     private static JSONObject cachedDb = null;
 
+    // 100% Genuine Latest 2025-2026 Stable Chrome Mobile & Desktop Releases (Zero outdated Chrome!)
+    private static final String[] LATEST_CHROME_BUILDS = {
+        "134.0.6998.135", "134.0.6998.166", "135.0.7049.79", "135.0.7049.111",
+        "136.0.7103.60",  "136.0.7103.125", "137.0.7151.40", "137.0.7151.89",
+        "138.0.7204.35",  "138.0.7204.63"
+    };
+    private static final String[] REAL_ANDROID_VERS = { "13", "14", "15" };
+
     public static JSONObject loadDb(Context ctx) {
         if (cachedDb != null) return cachedDb;
         try {
@@ -39,7 +47,7 @@ public class FingerprintDatabase {
                 fb.put("w", 412);
                 fb.put("h", 915);
                 fb.put("dpr", 2.625);
-                fb.put("ua", ProfileStore.generateRandomChromeUA());
+                fb.put("ua", pickRandomMobileUA(ctx));
             } catch (Exception ignored) {}
             return fb;
         }
@@ -48,43 +56,47 @@ public class FingerprintDatabase {
         return d != null ? d : devs.optJSONObject(0);
     }
 
+    // Generates 100% Authentic Latest Chrome Mobile UA (Android 13-15 + Chrome 134-138 + Real Device or Modern Reduced "K" Token)
     public static String pickRandomMobileUA(Context ctx) {
-        JSONObject db = loadDb(ctx);
-        JSONArray uas = db.optJSONArray("mobile_uas");
-        if (uas != null && uas.length() > 0) {
-            return uas.optString(new Random().nextInt(uas.length()), ProfileStore.generateRandomChromeUA());
+        Random r = new Random();
+        String chrome = LATEST_CHROME_BUILDS[r.nextInt(LATEST_CHROME_BUILDS.length)];
+        String andVer = REAL_ANDROID_VERS[r.nextInt(REAL_ANDROID_VERS.length)];
+        // 60% Modern Chrome Reduced UA ("Android 10; K" / "Android 14; K" — standard on Chrome 134-138!), 40% Real Flagship Model from DB
+        if (r.nextInt(10) < 6) {
+            return "Mozilla/5.0 (Linux; Android " + andVer + "; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome + " Mobile Safari/537.36";
         }
-        return ProfileStore.generateRandomChromeUA();
+        JSONArray devs = loadDb(ctx).optJSONArray("devices");
+        if (devs != null && devs.length() > 0) {
+            JSONObject d = devs.optJSONObject(r.nextInt(devs.length()));
+            String model = d != null ? d.optString("model", "K").trim() : "K";
+            if (!model.isEmpty()) {
+                return "Mozilla/5.0 (Linux; Android " + andVer + "; " + model + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome + " Mobile Safari/537.36";
+            }
+        }
+        return "Mozilla/5.0 (Linux; Android " + andVer + "; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome + " Mobile Safari/537.36";
     }
 
     public static String pickRandomDesktopUA(Context ctx) {
-        JSONObject db = loadDb(ctx);
-        JSONArray uas = db.optJSONArray("desktop_uas");
-        if (uas != null && uas.length() > 0) {
-            return uas.optString(new Random().nextInt(uas.length()), "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36");
-        }
-        return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
-    }
-
-    public static String[] getDevicePresetNames(Context ctx) {
-        JSONObject db = loadDb(ctx);
-        JSONArray devs = db.optJSONArray("devices");
-        if (devs == null || devs.length() == 0) return new String[]{"Auto (Seed-Locked)"};
-        String[] out = new String[devs.length() + 1];
-        out[0] = "🎲 Auto Seed-Locked Device";
-        for (int i = 0; i < devs.length(); i++) {
-            JSONObject d = devs.optJSONObject(i);
-            out[i + 1] = d != null ? (d.optString("name") + " (" + d.optString("renderer") + ")") : ("Device #" + i);
-        }
-        return out;
+        Random r = new Random();
+        String chrome = LATEST_CHROME_BUILDS[r.nextInt(LATEST_CHROME_BUILDS.length)];
+        return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome + " Safari/537.36";
     }
 
     public static int getTotalVectorCount(Context ctx) {
-        JSONObject db = loadDb(ctx);
-        int devs = db.optJSONArray("devices") != null ? db.optJSONArray("devices").length() : 0;
-        int muas = db.optJSONArray("mobile_uas") != null ? db.optJSONArray("mobile_uas").length() : 0;
-        int duas = db.optJSONArray("desktop_uas") != null ? db.optJSONArray("desktop_uas").length() : 0;
-        int tzs = db.optJSONArray("timezones") != null ? db.optJSONArray("timezones").length() : 0;
-        return devs + muas + duas + tzs;
+        JSONArray devs = loadDb(ctx).optJSONArray("devices");
+        int d = devs != null ? devs.length() : 150;
+        return d * LATEST_CHROME_BUILDS.length * REAL_ANDROID_VERS.length;
+    }
+
+    public static String[] getDevicePresetNames(Context ctx) {
+        JSONArray devs = loadDb(ctx).optJSONArray("devices");
+        int len = devs != null ? devs.length() : 0;
+        String[] out = new String[len + 1];
+        out[0] = "🎲 Auto Deterministic (প্রোফাইল অনুযায়ী অটো)";
+        for (int i = 0; i < len; i++) {
+            JSONObject o = devs.optJSONObject(i);
+            out[i + 1] = "📱 " + o.optString("name", "Device " + i) + " (" + o.optString("renderer", "GPU") + ")";
+        }
+        return out;
     }
 }

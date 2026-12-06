@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
     private int neonTick = 0;
     private Runnable neonPulseTask;
     private static final int REQ_RESTORE_ZIP = 401, REQ_TEMP_UPLOAD = 402;
+    private String pendingUploadHost = "ALL";
+    private int actionCardCounter = 0;
     private float pullStartY = 0f;
     private boolean pulling = false;
 
@@ -117,44 +119,30 @@ public class MainActivity extends Activity {
         stopWeddingNeonLights();
         if (!DevConfigStore.isNeonGlow(this)) return;
         final int[] borders = {
-            Color.parseColor("#00E676"), Color.parseColor("#38BDF8"), Color.parseColor("#FACC15"),
-            Color.parseColor("#EC4899"), Color.parseColor("#A855F7"), Color.parseColor("#06B6D4")
+            Color.parseColor("#00FF9D"), Color.parseColor("#00E5FF"), Color.parseColor("#FFD600"),
+            Color.parseColor("#FF2E93"), Color.parseColor("#C084FC"), Color.parseColor("#FF6B00")
         };
-        final int[][] djFills = {
-            {Color.parseColor("#0E4D3B"), Color.parseColor("#0B2A23"), Color.parseColor("#061312")},
-            {Color.parseColor("#103A63"), Color.parseColor("#0D233D"), Color.parseColor("#07101E")},
-            {Color.parseColor("#54380D"), Color.parseColor("#2E1E0A"), Color.parseColor("#140E06")},
-            {Color.parseColor("#571845"), Color.parseColor("#301029"), Color.parseColor("#140812")},
-            {Color.parseColor("#3D1B69"), Color.parseColor("#22103D"), Color.parseColor("#0F081C")},
-            {Color.parseColor("#0F4C5C"), Color.parseColor("#0B2B36"), Color.parseColor("#06131A")}
-        };
-        final boolean isLight = DevConfigStore.getThemeIdx(this) == 5;
         neonPulseTask = new Runnable() {
             @Override public void run() {
                 if (isFinishing() || isDestroyed()) return;
                 neonTick++;
                 for (int i = 0; i < neonGlowDrawables.size(); i++) {
                     try {
-                        int ci = (neonTick + i) % borders.length;
-                        GradientDrawable gd = neonGlowDrawables.get(i);
-                        gd.setStroke(dp(2), borders[ci]); gd.setOrientation(GradientDrawable.Orientation.TL_BR);
-                        if (!isLight) gd.setColors(djFills[ci]);
+                        neonGlowDrawables.get(i).setStroke(dp(2), borders[(neonTick + i) % borders.length]);
                     } catch (Exception ignored) {}
                 }
-                // Also dynamically rotate motivation quote every ~8 seconds!
-                if (neonTick % 12 == 0) {
+                if (neonTick % 30 == 0) {
                     TextView qt = contentContainer != null ? contentContainer.findViewWithTag("HUD_QUOTE") : null;
                     if (qt != null) {
-                        quoteIdx++;
                         long earned = BarakahHudEngine.getBdtEarned(MainActivity.this), goal = BarakahHudEngine.getBdtGoal(MainActivity.this);
                         int pct = (int) Math.min(100L, (earned * 100L) / Math.max(1L, goal));
-                        qt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getQuote(MainActivity.this, quoteIdx));
+                        qt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getCurrentOrIdleRefreshQuote(MainActivity.this));
                     }
                 }
-                handler.postDelayed(this, 650);
+                handler.postDelayed(this, 900);
             }
         };
-        handler.postDelayed(neonPulseTask, 650);
+        handler.postDelayed(neonPulseTask, 900);
     }
 
     private void stopWeddingNeonLights() {
@@ -265,18 +253,18 @@ public class MainActivity extends Activity {
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL);
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView title = new TextView(this); title.setText("Anti Brsr 3.0"); title.setSingleLine(true);
-        title.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); title.setTextSize(15f); title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); title.setTextSize(15f); title.setTypeface(UiTheme3D.FONT_TITLE);
         TextView subT = new TextView(this); subT.setText("v3.3 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
         subT.setTextColor(Color.parseColor("#38BDF8")); subT.setTextSize(9.8f); subT.setSingleLine(true);
         titleCol.addView(title); titleCol.addView(subT);
 
         Button bAi = new Button(this); bAi.setText("🤖 AI"); bAi.setTextColor(Color.WHITE); bAi.setTextSize(11f); bAi.setAllCaps(false); bAi.setTypeface(null, Typeface.BOLD);
-        bAi.setMinHeight(0); bAi.setMinimumHeight(0); bAi.setPadding(dp(10), dp(7), dp(10), dp(7)); bAi.setBackground(btn3DBox("#6366F1", "#4338CA", null, 12));
+        bAi.setMinHeight(0); bAi.setMinimumHeight(0); bAi.setPadding(dp(10), dp(7), dp(10), dp(7)); bAi.setBackground(UiTheme3D.make3DButton(this, "#818CF8", "#4338CA", "#E0E7FF", 12)); bAi.setTypeface(UiTheme3D.FONT_TITLE);
         bAi.setOnClickListener(v -> { feedback(v); startActivity(new Intent(this, AiWebActivity.class)); });
 
         Button bSel = new Button(this); bSel.setText(selectMode ? "✕" : "☑️ বাল্ক"); bSel.setTextColor(Color.WHITE); bSel.setTextSize(11f); bSel.setAllCaps(false); bSel.setTypeface(null, Typeface.BOLD);
         bSel.setMinHeight(0); bSel.setMinimumHeight(0); bSel.setPadding(dp(10), dp(7), dp(10), dp(7));
-        bSel.setBackground(selectMode ? btn3DBox("#F43F5E", "#BE123C", null, 12) : btn3DBox("#1E293B", "#0F172A", "#38BDF8", 12));
+        bSel.setBackground(selectMode ? UiTheme3D.make3DButton(this, "#FF2E93", "#BE123C", "#FECDD3", 12) : UiTheme3D.make3DButton(this, "#0EA5E9", "#0369A1", "#BAE6FD", 12)); bSel.setTypeface(UiTheme3D.FONT_TITLE);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); slp.setMargins(dp(6), 0, 0, 0); bSel.setLayoutParams(slp);
         bSel.setOnClickListener(v -> { feedback(v); selectMode = !selectMode; if (!selectMode) selectedIds.clear(); buildRootShell(); renderActiveTab(); });
 
@@ -310,7 +298,7 @@ public class MainActivity extends Activity {
         bottomBar.addView(navItem("📚\nপ্রোফাইল", 0));
         bottomBar.addView(navItem("⚙️\nসেটিংস", 1));
         Button fabPlus = new Button(this); fabPlus.setText("+"); fabPlus.setTextColor(Color.parseColor("#0B0F17")); fabPlus.setTextSize(24); fabPlus.setTypeface(null, Typeface.BOLD);
-        fabPlus.setMinHeight(0); fabPlus.setMinimumHeight(0); fabPlus.setBackground(btn3DBox("#10B981", "#059669", "#6EE7B7", 25));
+        fabPlus.setMinHeight(0); fabPlus.setMinimumHeight(0); fabPlus.setBackground(UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#FFFFFF", 25));
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(48), dp(48)); flp.setMargins(dp(6), 0, dp(6), 0); fabPlus.setLayoutParams(flp);
         fabPlus.setOnClickListener(v -> { feedback(v); showCreateMenuDialog(); });
         bottomBar.addView(fabPlus);
@@ -342,6 +330,7 @@ public class MainActivity extends Activity {
     private void renderActiveTab() {
         if (isFinishing() || isDestroyed()) return;
         neonGlowDrawables.clear();
+        actionCardCounter = 0;
         Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")");
         contentContainer.removeAllViews();
         if (activeTab == 0) renderProfilesTab();
@@ -373,10 +362,10 @@ public class MainActivity extends Activity {
 
     private LinearLayout statTile(String label, String val, String accent, View.OnClickListener click) {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER);
-        box.setBackground(btn3DBox(DevConfigStore.bgCardTop(this), DevConfigStore.bgCardBot(this), DevConfigStore.borderSubtle(this), 12));
-        box.setPadding(dp(4), dp(8), dp(4), dp(8));
+        box.setBackground(UiTheme3D.make3DButton(this, "#1E293B", "#0B1120", accent, 12));
+        box.setPadding(dp(4), dp(9), dp(4), dp(9));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f); lp.setMargins(dp(2), 0, dp(2), 0); box.setLayoutParams(lp);
-        TextView tVal = new TextView(this); tVal.setText(val); tVal.setTextColor(Color.parseColor(accent)); tVal.setTextSize(14f); tVal.setTypeface(null, Typeface.BOLD); tVal.setGravity(Gravity.CENTER);
+        TextView tVal = new TextView(this); tVal.setText(val); tVal.setTextColor(Color.parseColor(accent)); tVal.setTextSize(14.5f); tVal.setTypeface(UiTheme3D.FONT_MONO); tVal.setGravity(Gravity.CENTER);
         TextView tLbl = new TextView(this); tLbl.setText(label); tLbl.setTextColor(Color.parseColor(DevConfigStore.txtSub(this))); tLbl.setTextSize(9.5f); tLbl.setGravity(Gravity.CENTER); tLbl.setSingleLine(true);
         box.addView(tVal); box.addView(tLbl); box.setOnClickListener(v -> { feedback(v); click.onClick(v); });
         return box;
@@ -400,10 +389,10 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildBarakahHud() {
         LinearLayout hud = new LinearLayout(this); hud.setOrientation(LinearLayout.VERTICAL);
-        hud.setBackground(btn3DBoxGlow("#13263A", "#0F172A", "#38BDF8", DevConfigStore.getCardRadius(this), true));
-        if (Build.VERSION.SDK_INT >= 21) hud.setElevation(dp(4));
-        hud.setPadding(dp(12), dp(10), dp(12), dp(10));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); hlp.setMargins(0, 0, 0, dp(9)); hud.setLayoutParams(hlp);
+        hud.setBackground(UiTheme3D.make3DNeonCard(this, 1, DevConfigStore.getCardRadius(this), neonGlowDrawables));
+        if (Build.VERSION.SDK_INT >= 21) hud.setElevation(dp(6));
+        hud.setPadding(dp(13), dp(11), dp(13), dp(11));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); hlp.setMargins(0, 0, 0, dp(10)); hud.setLayoutParams(hlp);
 
         long earned = BarakahHudEngine.getBdtEarned(this), goal = BarakahHudEngine.getBdtGoal(this);
         int pct = (int) Math.min(100L, (earned * 100L) / Math.max(1L, goal));
@@ -411,15 +400,36 @@ public class MainActivity extends Activity {
         LinearLayout r1 = new LinearLayout(this); r1.setOrientation(LinearLayout.HORIZONTAL); r1.setGravity(Gravity.CENTER_VERTICAL);
         TextView tRank = new TextView(this);
         tRank.setText("🤲 " + BarakahHudEngine.getRankTitle(this) + " • ⚡ " + BarakahHudEngine.getXp(this) + " XP");
-        tRank.setTextColor(Color.parseColor("#F59E0B")); tRank.setTextSize(11.5f); tRank.setTypeface(null, Typeface.BOLD);
+        tRank.setTextColor(Color.parseColor("#FFD600")); tRank.setTextSize(12f); tRank.setTypeface(UiTheme3D.FONT_TITLE);
         tRank.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button bSale = miniBtn("+৳ সেল 💰", "#10B981", "#059669", v -> showAddSaleDialog()); bSale.setTextColor(Color.parseColor("#0B0F17"));
-        r1.addView(tRank); r1.addView(bSale); hud.addView(r1);
 
-        TextView tBdt = new TextView(this); tBdt.setTag("HUD_QUOTE");
-        tBdt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getQuote(this, quoteIdx));
-        tBdt.setTextColor(Color.parseColor("#CBD5E1")); tBdt.setTextSize(10.5f); tBdt.setPadding(0, dp(4), 0, dp(5));
-        tBdt.setOnClickListener(v -> { quoteIdx++; renderActiveTab(); }); hud.addView(tBdt);
+        Button bRead = new Button(this); bRead.setText("✅ পড়েছি"); bRead.setTextColor(Color.parseColor("#060B16")); bRead.setTextSize(10.5f); bRead.setAllCaps(false); bRead.setTypeface(UiTheme3D.FONT_TITLE);
+        bRead.setMinHeight(0); bRead.setMinimumHeight(0); bRead.setPadding(dp(9), dp(6), dp(9), dp(6));
+        bRead.setBackground(UiTheme3D.make3DButton(this, "#00E5FF", "#0284C7", "#E0F2FE", 10));
+
+        Button bSale = new Button(this); bSale.setText("+৳ সেল 💰"); bSale.setTextColor(Color.parseColor("#060B16")); bSale.setTextSize(10.5f); bSale.setAllCaps(false); bSale.setTypeface(UiTheme3D.FONT_TITLE);
+        bSale.setMinHeight(0); bSale.setMinimumHeight(0); bSale.setPadding(dp(9), dp(6), dp(9), dp(6));
+        bSale.setBackground(UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#D1FAE5", 10));
+        LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); slp2.setMargins(dp(5), 0, 0, 0); bSale.setLayoutParams(slp2);
+        bSale.setOnClickListener(v -> { feedback(v); showAddSaleDialog(); });
+
+        r1.addView(tRank); r1.addView(bRead); r1.addView(bSale); hud.addView(r1);
+
+        final TextView tBdt = new TextView(this); tBdt.setTag("HUD_QUOTE");
+        tBdt.setText("💰 ৳" + earned + " / ৳" + goal + "+ (" + pct + "%) • " + BarakahHudEngine.getCurrentOrIdleRefreshQuote(this));
+        tBdt.setTextColor(Color.WHITE); tBdt.setTextSize(11.6f); tBdt.setTypeface(UiTheme3D.FONT_QUOTE); tBdt.setPadding(0, dp(6), 0, dp(6));
+
+        View.OnClickListener nextQuoteClick = v -> {
+            feedback(v);
+            String nxt = BarakahHudEngine.advanceQuoteOnRead(this, true);
+            long e2 = BarakahHudEngine.getBdtEarned(this), g2 = BarakahHudEngine.getBdtGoal(this);
+            int p2 = (int) Math.min(100L, (e2 * 100L) / Math.max(1L, g2));
+            tBdt.setText("💰 ৳" + e2 + " / ৳" + g2 + "+ (" + p2 + "%) • " + nxt);
+            Toast.makeText(this, "🔥 নতুন মোটিভেশন (+10 XP) ⚡", Toast.LENGTH_SHORT).show();
+        };
+        bRead.setOnClickListener(nextQuoteClick);
+        tBdt.setOnClickListener(nextQuoteClick);
+        hud.addView(tBdt);
 
         ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.setMax(100); pb.setProgress(pct);
         pb.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6))); hud.addView(pb);
@@ -528,20 +538,22 @@ public class MainActivity extends Activity {
             if (!searchQ.isEmpty() && !name.toLowerCase().contains(searchQ) && !u.toLowerCase().contains(searchQ)
                     && !tag.toLowerCase().contains(searchQ) && !px.toLowerCase().contains(searchQ) && !nt.toLowerCase().contains(searchQ)) continue;
 
-            String[] neonPalette = {"#38BDF8", "#10B981", "#F59E0B", "#A855F7", "#EC4899", "#06B6D4"};
-            String[] topShades = {"#12263A", "#0F2922", "#2B1E0F", "#221638", "#2E1529", "#0E2833"};
             boolean isRunning = ActiveSessionRegistry.isRunning(pid);
+            boolean isBanned = "SUSPENDED".equals(st) || "DEAD".equals(st);
             boolean isSel = selectedIds.contains(pid);
-            String borderHex = isSel ? "#FFFFFF" : ("SUSPENDED".equals(st) ? "#F43F5E" : (isRunning ? "#10B981" : neonPalette[idx % neonPalette.length]));
-            String cardTopHex = DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topShades[idx % topShades.length];
+            String accentHex = isBanned ? "#FF1744" : (isRunning ? "#00FF9D" : UiTheme3D.NEON_BORDERS[idx % UiTheme3D.NEON_BORDERS.length]);
 
             LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(btn3DBoxGlow(cardTopHex, DevConfigStore.bgCardBot(this), borderHex, rad, !"SUSPENDED".equals(st)));
-            if (Build.VERSION.SDK_INT >= 21) card.setElevation(dp(5));
-            int pUse = compact ? Math.max(7, pad - 4) : pad;
+            if (isBanned) {
+                card.setBackground(UiTheme3D.makeBannedRedCard(this, rad));
+            } else {
+                card.setBackground(UiTheme3D.make3DNeonCard(this, isRunning ? 0 : idx, rad, neonGlowDrawables));
+            }
+            if (Build.VERSION.SDK_INT >= 21) card.setElevation(dp(7));
+            int pUse = compact ? Math.max(8, pad - 3) : (pad + 2);
             card.setPadding(dp(pUse), dp(pUse), dp(pUse), dp(pUse));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            clp.setMargins(0, 0, 0, dp(compact ? 7 : 10)); card.setLayoutParams(clp);
+            clp.setMargins(0, 0, 0, dp(compact ? 8 : 11)); card.setLayoutParams(clp);
 
             LinearLayout topRow = new LinearLayout(this); topRow.setOrientation(LinearLayout.HORIZONTAL); topRow.setGravity(Gravity.CENTER_VERTICAL);
             if (selectMode) {
@@ -549,67 +561,78 @@ public class MainActivity extends Activity {
                 cb.setOnCheckedChangeListener((b, ch) -> { if (ch) selectedIds.add(pid); else selectedIds.remove(pid); Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")"); });
                 topRow.addView(cb);
             } else {
-                TextView ic = new TextView(this); ic.setText(isRunning ? "🟢" : ("SUSPENDED".equals(st) ? "🔴" : (p.optBoolean("pinned", false) ? "📌" : "⚡")));
-                ic.setTextSize(compact ? 14 : 16); ic.setGravity(Gravity.CENTER); ic.setBackground(btn3DBox(DevConfigStore.bgChip(this), DevConfigStore.bgCardBot(this), borderHex, 11));
-                int sz = compact ? 34 : 38;
+                TextView ic = new TextView(this); ic.setText(isBanned ? "🚫" : (isRunning ? "🟢" : (p.optBoolean("pinned", false) ? "📌" : "⚡")));
+                ic.setTextSize(compact ? 16 : 18); ic.setGravity(Gravity.CENTER);
+                ic.setBackground(isBanned ? UiTheme3D.make3DButton(this, "#FF1744", "#7F1D1D", "#FECACA", 12) : UiTheme3D.make3DButton(this, "#1E293B", "#090D16", accentHex, 12));
+                int sz = compact ? 38 : 44;
                 LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(sz), dp(sz)); ilp.setMargins(0, 0, dp(10), 0); ic.setLayoutParams(ilp); topRow.addView(ic);
             }
 
             LinearLayout mid = new LinearLayout(this); mid.setOrientation(LinearLayout.VERTICAL); mid.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            TextView tvT = new TextView(this); tvT.setText(name + (tag.isEmpty() ? "" : " • " + tag)); tvT.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); tvT.setTextSize((compact ? 12.5f : 13.8f) * fs); tvT.setTypeface(null, Typeface.BOLD); tvT.setSingleLine(true);
+            TextView tvT = new TextView(this); tvT.setText(name + (tag.isEmpty() ? "" : " • " + tag));
+            tvT.setTextColor(isBanned ? Color.parseColor("#FFE4E6") : Color.WHITE);
+            tvT.setTextSize((compact ? 13.2f : 14.8f) * fs); tvT.setTypeface(UiTheme3D.FONT_TITLE); tvT.setSingleLine(true);
 
             String lastOp = p.optString("last_opened", "");
-            String stBadge = "SUSPENDED".equals(st) ? "🔴 DEAD" : (isRunning ? "🟢 RUNNING" : ("LIVE".equals(st) ? "🟢 LIVE" : "🟡 NEW"));
+            String stBadge = isBanned ? "🔴 BANNED / DEAD" : (isRunning ? "🟢 RUNNING" : ("LIVE".equals(st) ? "🟢 LIVE" : "🟡 NEW"));
             TextView tvM = new TextView(this); tvM.setText(stBadge + (u.isEmpty() ? "" : (" • @" + u)));
-            tvM.setTextColor(Color.parseColor("SUSPENDED".equals(st) ? "#FB7185" : (isRunning ? "#10B981" : borderHex)));
-            tvM.setTextSize((compact ? 10f : 10.8f) * fs); tvM.setSingleLine(true); tvM.setPadding(0, dp(2), 0, 0);
+            tvM.setTextColor(Color.parseColor(isBanned ? "#FECACA" : (isRunning ? "#00FF9D" : accentHex)));
+            tvM.setTextSize((compact ? 10.5f : 11.2f) * fs); tvM.setTypeface(UiTheme3D.FONT_MONO); tvM.setSingleLine(true); tvM.setPadding(0, dp(2), 0, 0);
             mid.addView(tvT); mid.addView(tvM);
             if (!lastOp.isEmpty()) {
                 TextView tvTime = new TextView(this);
                 tvTime.setText("🕒 " + lastOp);
-                tvTime.setTextColor(Color.parseColor(DevConfigStore.txtSub(this)));
-                tvTime.setTextSize(9.5f * fs);
-                tvTime.setSingleLine(true);
+                tvTime.setTextColor(Color.parseColor(isBanned ? "#FCA5A5" : "#E2E8F0"));
+                tvTime.setTextSize(9.8f * fs); tvTime.setTypeface(UiTheme3D.FONT_BODY); tvTime.setSingleLine(true);
                 mid.addView(tvTime);
             }
             topRow.addView(mid);
 
-            int bSz = compact ? 34 : 38;
+            int bSz = compact ? 38 : 44;
             if (isRunning) {
-                Button bResume = new Button(this); bResume.setText("↗"); bResume.setTextColor(Color.parseColor("#0B0F17")); bResume.setTextSize(13); bResume.setMinHeight(0); bResume.setMinimumHeight(0);
-                bResume.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 11));
+                Button bResume = new Button(this); bResume.setText("↗"); bResume.setTextColor(Color.parseColor("#060B16")); bResume.setTextSize(15); bResume.setTypeface(UiTheme3D.FONT_TITLE); bResume.setMinHeight(0); bResume.setMinimumHeight(0);
+                bResume.setBackground(UiTheme3D.make3DButton(this, "#00E5FF", "#0284C7", "#E0F2FE", 12));
                 LinearLayout.LayoutParams rlp2 = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); rlp2.setMargins(dp(4), 0, dp(4), 0); bResume.setLayoutParams(rlp2);
                 bResume.setOnClickListener(v -> { feedback(v); launchProfile(idx); });
                 topRow.addView(bResume);
             }
 
-            Button bPlay = new Button(this); bPlay.setText(isRunning ? "⏹" : "▶"); bPlay.setTextColor(isRunning ? Color.WHITE : Color.parseColor("#0B0F17")); bPlay.setTextSize(13); bPlay.setMinHeight(0); bPlay.setMinimumHeight(0);
-            bPlay.setBackground(isRunning ? btn3DBox("#F43F5E", "#BE123C", null, 11) : btn3DBox("#10B981", "#059669", null, 11));
+            Button bPlay = new Button(this); bPlay.setText(isRunning ? "⏹" : "▶"); bPlay.setTextColor(isRunning || isBanned ? Color.WHITE : Color.parseColor("#060B16")); bPlay.setTextSize(15); bPlay.setTypeface(UiTheme3D.FONT_TITLE); bPlay.setMinHeight(0); bPlay.setMinimumHeight(0);
+            bPlay.setBackground(isBanned ? UiTheme3D.make3DButton(this, "#FF1744", "#7F1D1D", "#FECACA", 12) : (isRunning ? UiTheme3D.make3DButton(this, "#FF2E93", "#BE123C", "#FECDD3", 12) : UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#D1FAE5", 12)));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); plp.setMargins(dp(4), 0, dp(5), 0); bPlay.setLayoutParams(plp);
             bPlay.setOnClickListener(v -> {
                 feedback(v);
-                if (isRunning) { int s = ActiveSessionRegistry.markStoppedAndGetSlot(this, pid); if (s > 0) { Intent stp = new Intent(this, ActiveSessionRegistry.getActivityClassForSlot(s)); stp.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP); stp.putExtra("force_stop", true); try { startActivity(stp); } catch (Exception ignored) {} } renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
+                if (isRunning) { int s = ActiveSessionRegistry.markStoppedAndGetSlot(this, pid); if (s > 0) { Intent stp = new Intent(this, ActiveSessionRegistry.getActivityClassForSlot(s)); stp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP); stp.putExtra("force_stop", true); try { startActivity(stp); } catch (Exception ignored) {} } renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
                 else launchProfile(idx);
             });
 
-            Button bMenu = new Button(this); bMenu.setText("⋮"); bMenu.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); bMenu.setTextSize(16); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0);
-            bMenu.setBackground(btn3DBox(DevConfigStore.bgChip(this), DevConfigStore.bgCardBot(this), DevConfigStore.borderSubtle(this), 11));
-            bMenu.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(bSz)));
+            Button bMenu = new Button(this); bMenu.setText("⋮"); bMenu.setTextColor(Color.WHITE); bMenu.setTextSize(17); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0);
+            bMenu.setBackground(isBanned ? UiTheme3D.make3DButton(this, "#991B1B", "#450A0A", "#FF1744", 12) : UiTheme3D.make3DButton(this, "#334155", "#0F172A", accentHex, 12));
+            bMenu.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(bSz)));
             bMenu.setOnClickListener(v -> { feedback(v); showProfileMenu(idx); });
             topRow.addView(bPlay); topRow.addView(bMenu); card.addView(topRow);
 
             if (!compact) {
-                LinearLayout chips = new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL); chips.setPadding(0, dp(9), 0, 0);
-                chips.addView(chip(u.isEmpty() ? "@No-User" : ("@" + u), u.isEmpty() ? DevConfigStore.txtSub(this) : "#38BDF8", v -> copyClip("Username", u)));
-                chips.addView(chip(tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 8 ? tok.substring(0, 8) + ".." : tok)), tok.isEmpty() ? DevConfigStore.txtSub(this) : "#F59E0B", v -> copyClip("auth_token", tok.isEmpty() ? "" : ("auth_token=" + tok + ";"))));
-                chips.addView(chip("📋 ভল্ট", "#10B981", v -> showVault(idx)));
-                chips.addView(chip("💻 JSON", "#A855F7", v -> openRawJsonEditor(idx)));
+                LinearLayout chips = new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL); chips.setPadding(0, dp(10), 0, 0);
+                String cBg = isBanned ? "#7F1D1D" : "#0F172A";
+                chips.addView(chip3D(u.isEmpty() ? "@No-User" : ("@" + u), isBanned ? "#FECACA" : "#00E5FF", cBg, v -> copyClip("Username", u)));
+                chips.addView(chip3D(tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 8 ? tok.substring(0, 8) + ".." : tok)), isBanned ? "#FECACA" : "#FFD600", cBg, v -> copyClip("auth_token", tok.isEmpty() ? "" : ("auth_token=" + tok + ";"))));
+                chips.addView(chip3D("📋 ভল্ট", isBanned ? "#FFFFFF" : "#00FF9D", cBg, v -> showVault(idx)));
+                chips.addView(chip3D("💻 JSON", isBanned ? "#FFFFFF" : "#C084FC", cBg, v -> openRawJsonEditor(idx)));
                 card.addView(chips);
             }
 
             card.setOnLongClickListener(v -> { selectMode = true; selectedIds.add(pid); buildRootShell(); renderActiveTab(); return true; });
             host.addView(card);
         }
+    }
+
+
+    private TextView chip3D(String lbl, String col, String bg, View.OnClickListener click) {
+        TextView tv = new TextView(this); tv.setText(lbl); tv.setTextColor(Color.parseColor(col)); tv.setTextSize(10.6f); tv.setTypeface(UiTheme3D.FONT_MONO); tv.setSingleLine(true);
+        tv.setBackground(UiTheme3D.make3DButton(this, bg, "#060B16", col, 9)); tv.setPadding(dp(9), dp(6), dp(9), dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, 0, dp(6), 0); tv.setLayoutParams(lp);
+        tv.setOnClickListener(v -> { feedback(v); click.onClick(v); }); return tv;
     }
 
     private TextView chip(String lbl, String col, View.OnClickListener click) {
@@ -717,7 +740,7 @@ public class MainActivity extends Activity {
             }
             Class<?> slotCls = ActiveSessionRegistry.getActivityClassForSlot(slot);
             Intent in = new Intent(this, slotCls);
-            in.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             in.putExtra("profile_idx", idx);
             in.putExtra("profile_json", p.toString());
             startActivity(in);
@@ -743,16 +766,17 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout gridCard(String icon, String title, String sub, String accent, String topBg, View.OnClickListener click) {
+        int palIdx = actionCardCounter++;
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(btn3DBoxGlow(DevConfigStore.getThemeIdx(this) == 5 ? "#FFFFFF" : topBg, DevConfigStore.bgCardBot(this), accent, 15, true));
-        if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(4));
-        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        c.setBackground(UiTheme3D.make3DNeonCard(this, palIdx, 16, neonGlowDrawables));
+        if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(6));
+        c.setPadding(dp(13), dp(13), dp(13), dp(13));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         lp.setMargins(dp(4), 0, dp(4), 0); c.setLayoutParams(lp);
-        TextView tIc = new TextView(this); tIc.setText(icon); tIc.setTextSize(22f);
-        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this)));
-        t1.setTextSize(12.2f); t1.setTypeface(null, Typeface.BOLD); t1.setPadding(0, dp(5), 0, dp(2));
-        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor(DevConfigStore.txtSub(this))); t2.setTextSize(9.8f);
+        TextView tIc = new TextView(this); tIc.setText(icon); tIc.setTextSize(24f);
+        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(Color.WHITE);
+        t1.setTextSize(13f); t1.setTypeface(UiTheme3D.FONT_TITLE); t1.setPadding(0, dp(6), 0, dp(2));
+        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor("#E2E8F0")); t2.setTextSize(10.2f); t2.setTypeface(UiTheme3D.FONT_BODY);
         c.addView(tIc); c.addView(t1); c.addView(t2);
         c.setOnClickListener(v -> { feedback(v); click.onClick(v); }); return c;
     }
@@ -790,7 +814,7 @@ public class MainActivity extends Activity {
         ));
         contentContainer.addView(gridRow(
             gridCard("🔎", "Redirect চেক", "৮-হপ অফার ট্রেসার", "#06B6D4", "#0E2833", v -> MainDevAndSuperKitHelper.showRedirectTesterTool(this)),
-            gridCard("☁️", "Temp Upload", "৩-API মিডিয়া লিংক", "#38BDF8", "#12263A", v -> { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i, REQ_TEMP_UPLOAD); })
+            gridCard("☁️", "Temp Upload", "হোস্ট সিলেক্ট / সব সাইট", "#38BDF8", "#12263A", v -> showTempUploadHostSelector())
         ));
         contentContainer.addView(gridRow(
             gridCard("🧮", "অফলাইন কিট", "UTM/Base64/BDT/Clock", "#A855F7", "#221638", v -> MainDevAndSuperKitHelper.showOfflineUtilitiesMenu(this)),
@@ -804,12 +828,13 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout actionCard(String title, String sub, String glowHex, View.OnClickListener click) {
+        int palIdx = actionCardCounter++;
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(btn3DBox(DevConfigStore.bgCardTop(this), DevConfigStore.bgCardBot(this), DevConfigStore.isNeonGlow(this) ? glowHex : DevConfigStore.borderSubtle(this), DevConfigStore.getCardRadius(this)));
-        if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(3)); c.setPadding(dp(14), dp(12), dp(14), dp(12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, 0, 0, dp(9)); c.setLayoutParams(lp);
-        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); t1.setTextSize(13f * DevConfigStore.getFontScale(this)); t1.setTypeface(null, Typeface.BOLD);
-        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor(DevConfigStore.txtSub(this))); t2.setTextSize(11f * DevConfigStore.getFontScale(this)); t2.setPadding(0, dp(3), 0, 0);
+        c.setBackground(UiTheme3D.make3DNeonCard(this, palIdx, DevConfigStore.getCardRadius(this), neonGlowDrawables));
+        if (Build.VERSION.SDK_INT >= 21) c.setElevation(dp(6)); c.setPadding(dp(15), dp(14), dp(15), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); lp.setMargins(0, 0, 0, dp(10)); c.setLayoutParams(lp);
+        TextView t1 = new TextView(this); t1.setText(title); t1.setTextColor(Color.WHITE); t1.setTextSize(13.6f * DevConfigStore.getFontScale(this)); t1.setTypeface(UiTheme3D.FONT_TITLE);
+        TextView t2 = new TextView(this); t2.setText(sub); t2.setTextColor(Color.parseColor("#E2E8F0")); t2.setTextSize(11.2f * DevConfigStore.getFontScale(this)); t2.setTypeface(UiTheme3D.FONT_BODY); t2.setPadding(0, dp(4), 0, 0);
         c.addView(t1); c.addView(t2); c.setOnClickListener(v -> { feedback(v); click.onClick(v); }); return c;
     }
 
@@ -1066,6 +1091,26 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    private void showTempUploadHostSelector() {
+        final String[] keys = {"ALL", "LITTERBOX", "CATBOX", "0X0", "TMPFILES"};
+        String[] labels = {
+            "⚡ সব ৪টি সাইটে একসাথে আপলোড (Multi-Mirror!)",
+            "📦 Litterbox.catbox.moe (24h Fast)",
+            "🐱 Catbox.moe (Permanent)",
+            "🌐 0x0.st (Direct Fast)",
+            "☁️ TmpFiles.org (Direct Link)"
+        };
+        new AlertDialog.Builder(this).setTitle("☁️ কোন সাইটে আপলোড করবে সিলেক্ট করো")
+            .setItems(labels, (d, w) -> {
+                pendingUploadHost = keys[w];
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                startActivityForResult(i, REQ_TEMP_UPLOAD);
+            }).setNegativeButton("বাতিল", null).show();
+    }
+
     private EditText mkEdit(String h, String v) { EditText e = new EditText(this); e.setHint(h); e.setText(v); e.setTextSize(12.5f); return e; }
 
     @Override
@@ -1079,7 +1124,7 @@ public class MainActivity extends Activity {
             try { Cursor c = getContentResolver().query(u, null, null, null, null); if (c != null) { if (c.moveToFirst()) { int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0 && c.getString(i) != null) fn = c.getString(i); } c.close(); } } catch (Exception ignored) {}
             final String fName = fn; Toast.makeText(this, "☁️ আপলোড হচ্ছে: " + fName + "...", Toast.LENGTH_LONG).show();
             new Thread(() -> {
-                final String url = AllInOneTools.uploadTempFile(this, u, fName);
+                final String url = AllInOneTools.uploadTempFileToHost(this, u, fName, pendingUploadHost);
                 handler.post(() -> { if (url.startsWith("http")) copyClip("Direct File Link", url); new AlertDialog.Builder(this).setTitle("☁️ টেম্প আপলোড লিংক").setMessage(url).setPositiveButton("ঠিক আছে", null).show(); });
             }).start();
         }

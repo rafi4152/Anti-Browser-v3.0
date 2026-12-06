@@ -250,7 +250,8 @@ public class MainDevAndSuperKitHelper {
         AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle("📜 গ্লোবাল স্ক্রিপ্ট").setView(lay)
             .setPositiveButton("সেভ", (d, w) -> {
                 try {
-                    JSONObject o = new JSONObject().put("name", etN.getText().toString().trim()).put("code", etC.getText().toString().trim()).put("enabled", true);
+                    boolean keepOn = (cur != null) && cur.optBoolean("enabled", false);
+                    JSONObject o = new JSONObject().put("name", etN.getText().toString().trim()).put("code", etC.getText().toString().trim()).put("enabled", keepOn);
                     if (idx >= 0) scripts.put(idx, o); else scripts.put(o);
                     ProfileStore.saveGlobalScripts(act, scripts); showGlobalScriptsManager(act);
                 } catch (Exception ignored) {}

@@ -164,6 +164,28 @@ public class ProfileStore {
     }
     public static void saveBookmarks(Context c, JSONArray a) { saveArray(new File(getInternalRoot(c), "bookmarks.json"), a); }
 
+    public static JSONArray loadTempSites(Context c) {
+        File f = new File(getInternalRoot(c), "temp_sites.json");
+        JSONArray a = loadArray(f);
+        if (a.length() == 0) {
+            try {
+                String[][] defs = {
+                    {"📧 Mail.tm", "https://mail.tm/en/"}, {"📧 Temp-Mail", "https://temp-mail.org/en/"},
+                    {"📧 Guerrilla", "https://www.guerrillamail.com/"}, {"📧 YOPmail", "https://yopmail.com/"},
+                    {"📧 10MinMail", "https://10minutemail.com/"}, {"📧 EmailDeck", "https://www.emailondeck.com/"},
+                    {"📧 Mohmal", "https://www.mohmal.com/en"}, {"📧 TempMailo", "https://tempmailo.com/"},
+                    {"📱 Recv-SMSS", "https://receive-smss.com/"}, {"📱 SMS24.me", "https://sms24.me/en"},
+                    {"📱 Quackr.io", "https://quackr.io/temporary-numbers"}, {"📱 AnonymSMS", "https://anonymsms.com/"}
+                };
+                for (String[] d : defs) a.put(new JSONObject().put("name", d[0]).put("url", d[1]));
+                saveArray(f, a);
+            } catch (Exception ignored) {}
+        }
+        return a;
+    }
+    public static void saveTempSites(Context c, JSONArray a) { saveArray(new File(getInternalRoot(c), "temp_sites.json"), a); }
+
+
     public static JSONArray loadBookmarklets(Context c) {
         File f = new File(getInternalRoot(c), "bookmarklets.json"); JSONArray a = loadArray(f);
         if (a.length() == 0) {
