@@ -140,9 +140,10 @@ public class ProfileStore {
                 a.put(new JSONObject().put("title", "📢 X Ads").put("url", "https://ads.x.com/"));
                 a.put(new JSONObject().put("title", "𝕏 Home").put("url", "https://x.com/home"));
                 a.put(new JSONObject().put("title", "✍️ Post").put("url", "https://x.com/compose/post"));
-                a.put(new JSONObject().put("title", "🛡️ Scan").put("url", "https://www.browserscan.net/"));
-                a.put(new JSONObject().put("title", "🌐 IP").put("url", "https://iphey.com/"));
-                a.put(new JSONObject().put("title", "🧪 CreepJS").put("url", "https://abrahamjuliot.github.io/creepjs/"));
+                a.put(new JSONObject().put("title", "🦆 Duck.ai").put("url", "https://duck.ai/"));
+                a.put(new JSONObject().put("title", "🔍 PixelScan").put("url", "https://pixelscan.net/"));
+                a.put(new JSONObject().put("title", "🛡️ BrowserScan").put("url", "https://www.browserscan.net/"));
+                a.put(new JSONObject().put("title", "🌐 Iphey").put("url", "https://iphey.com/"));
                 saveArray(f, a);
             } catch (Exception ignored) {}
         }

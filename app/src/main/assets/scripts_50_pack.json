@@ -1,0 +1,232 @@
+[
+  {
+    "category": "🔥 ১. প্রোফাইল ওয়ার্মআপ ও হিউম্যান বিহেভিয়ার (১০টি)",
+    "color": "#00E676",
+    "scripts": [
+      {
+        "name": "১. স্মুথ ফিড ওয়ার্মার (অটো স্ক্রল)",
+        "code": "if(window._s50w){clearInterval(window._s50w);window._s50w=null;alert('⏹️ ওয়ার্মার বন্ধ');}else{window._s50w=setInterval(()=>{window.scrollBy({top:220+Math.random()*280,behavior:'smooth'});},1800);alert('🔥 ফিড ওয়ার্মার চালু!');}"
+      },
+      {
+        "name": "২. স্লো রিডিং সিমুলেটর (৫ সেকেন্ড পজ)",
+        "code": "if(window._s50r){clearInterval(window._s50r);window._s50r=null;alert('⏹️ রিডার বন্ধ');}else{window._s50r=setInterval(()=>{window.scrollBy({top:340,behavior:'smooth'});document.querySelectorAll('[data-testid=\"tweet-text-show-more-link\"]').forEach(e=>e.click());},5000);alert('📖 স্লো রিডিং চালু!');}"
+      },
+      {
+        "name": "৩. অটো Show More এক্সপ্যান্ডার",
+        "code": "let c=0;document.querySelectorAll('[data-testid=\"tweet-text-show-more-link\"]').forEach(b=>{b.click();c++;});alert('✅ '+c+'টি Show More খোলা হয়েছে!');"
+      },
+      {
+        "name": "৪. ট্রেন্ডিং এক্সপ্লোর ওপেনার",
+        "code": "location.href='https://x.com/explore/tabs/trending';"
+      },
+      {
+        "name": "৫. নোটিফিকেশন চেকার (অ্যাক্টিভ সিগন্যাল)",
+        "code": "location.href='https://x.com/notifications';"
+      },
+      {
+        "name": "৬. হিউম্যান মাউস/টাচ অ্যাক্টিভিটি পিং",
+        "code": "for(let i=0;i<5;i++)setTimeout(()=>{window.dispatchEvent(new Event('mousemove'));window.scrollBy(0,i%2?45:-40);},i*600);alert('🤖 হিউম্যান সিগন্যাল পাঠানো হয়েছে ✅');"
+      },
+      {
+        "name": "৭. টপ-টু-বটম-টু-টপ স্ক্রল সাইকেল",
+        "code": "window.scrollTo({top:1800,behavior:'smooth'});setTimeout(()=>window.scrollTo({top:0,behavior:'smooth'}),2600);"
+      },
+      {
+        "name": "৮. সেনসিটিভ মিডিয়া অটো-শো (View ক্লিক)",
+        "code": "let n=0;[...document.querySelectorAll('button,[role=button]')].forEach(b=>{if(/^View$/i.test((b.innerText||'').trim())){b.click();n++;}});alert('👁️ '+n+'টি View বাটন খোলা হয়েছে!');"
+      },
+      {
+        "name": "৯. নিউ টুইট ব্যানার অটো-ক্লিক (Show posts)",
+        "code": "let b=[...document.querySelectorAll('button,[role=button]')].find(x=>/Show \\d+ post/i.test(x.innerText||''));if(b){b.click();alert('✅ নতুন পোস্ট লোড হয়েছে!');}else alert('নতুন পোস্ট ব্যানার নেই');"
+      },
+      {
+        "name": "১০. সব অটো টাইমার জরুরি স্টপ (STOP ALL)",
+        "code": "if(window._s50w){clearInterval(window._s50w);window._s50w=null;}if(window._s50r){clearInterval(window._s50r);window._s50r=null;}if(window.__b30Auto)window.__b30Auto.stopAll();alert('🛑 সব স্ক্রিপ্ট ও অটোমেশন বন্ধ করা হয়েছে!');"
+      }
+    ]
+  },
+  {
+    "category": "⚡ ২. X অটো-এনগেজমেন্ট ও গ্রোথ বুস্টার (১০টি)",
+    "color": "#FACC15",
+    "scripts": [
+      {
+        "name": "১১. সেফ ৫x অটো-লাইক (র‍্যান্ডম ডিলে)",
+        "code": "let bs=[...document.querySelectorAll('[data-testid=\"like\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.scrollIntoView({block:'center'});b.click();},(i+1)*1300));alert('❤️ '+bs.length+'টি লাইক চলছে...');"
+      },
+      {
+        "name": "১২. টার্বো ১০x ফাস্ট লাইক (ব্যানের আগে)",
+        "code": "let bs=[...document.querySelectorAll('[data-testid=\"like\"]')].slice(0,10);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*350));alert('🔥 ১০x টার্বো লাইক চালু!');"
+      },
+      {
+        "name": "১৩. সেফ ৫x অটো-ফলো",
+        "code": "let bs=[...document.querySelectorAll('[data-testid$=\"-follow\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.scrollIntoView({block:'center'});b.click();},(i+1)*1600));alert('➕ '+bs.length+'টি ফলো চলছে...');"
+      },
+      {
+        "name": "১৪. সেফ ৫x অটো-বুকমার্ক",
+        "code": "let bs=[...document.querySelectorAll('[data-testid=\"bookmark\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*900));alert('🔖 '+bs.length+'টি বুকমার্ক চলছে...');"
+      },
+      {
+        "name": "১৫. কুইক ৩x অটো-রিপোস্ট (Retweet)",
+        "code": "let bs=[...document.querySelectorAll('[data-testid=\"retweet\"]')].slice(0,3);bs.forEach((b,i)=>setTimeout(()=>{b.click();setTimeout(()=>document.querySelector('[data-testid=\"retweetConfirm\"]')?.click(),260);},(i+1)*1800));alert('🔁 ৩x রিপোস্ট চলছে...');"
+      },
+      {
+        "name": "১৬. আনলাইক ক্লিনার (৫টি আনলাইক)",
+        "code": "let bs=[...document.querySelectorAll('[data-testid=\"unlike\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>b.click(),(i+1)*700));alert('💔 '+bs.length+'টি আনলাইক হয়েছে');"
+      },
+      {
+        "name": "১৭. কুইক আনফলো (৫টি আনফলো)",
+        "code": "let bs=[...document.querySelectorAll('[data-testid$=\"-unfollow\"]')].slice(0,5);bs.forEach((b,i)=>setTimeout(()=>{b.click();setTimeout(()=>document.querySelector('[data-testid=\"confirmationSheetConfirm\"]')?.click(),250);},(i+1)*1400));alert('➖ ৫টি আনফলো চলছে...');"
+      },
+      {
+        "name": "১৮. অফলাইন AI ভাইরাল রিপ্লাই বসাও",
+        "code": "let txt=window.BrsrBridge?window.BrsrBridge.genOfflineAi('replies',''):'Full link right here 🔥👇';let tb=document.querySelector('[data-testid=\"tweetTextarea_0\"],[role=\"textbox\"]');if(tb){tb.focus();document.execCommand('insertText',false,txt);}else{document.querySelector('[data-testid=\"reply\"]')?.click();setTimeout(()=>{let b=document.querySelector('[data-testid=\"tweetTextarea_0\"],[role=\"textbox\"]');if(b){b.focus();document.execCommand('insertText',false,txt);}},650);}"
+      },
+      {
+        "name": "১৯. কাস্টম স্পিনট্যাক্স কম্পোজ বক্সে বসাও",
+        "code": "let p=prompt('স্পিনট্যাক্স লেখো:','{Watch|Check} the full {clip|pack} {🔥|⚡}👇');if(p){let s=window.BrsrBridge?window.BrsrBridge.spinText(p):p;let tb=document.querySelector('[data-testid=\"tweetTextarea_0\"],[role=\"textbox\"]');if(tb){tb.focus();document.execCommand('insertText',false,s);}else if(window.BrsrBridge)window.BrsrBridge.copyText('Spun',s);}"
+      },
+      {
+        "name": "২০. কিওয়ার্ড ম্যাচ করে লাইক (টার্গেট নিশ)",
+        "code": "let kw=prompt('কিওয়ার্ড লেখো (যেমন: video / link / news):','');if(kw){let n=0;document.querySelectorAll('article').forEach(a=>{if(n<6&&a.innerText.toLowerCase().includes(kw.toLowerCase())){let b=a.querySelector('[data-testid=\"like\"]');if(b){setTimeout(()=>b.click(),++n*1100);}}});alert('🎯 কিওয়ার্ড লাইক: '+n+'টি');}"
+      }
+    ]
+  },
+  {
+    "category": "🎬 ৩. ভিডিও, ইমেজ ও X কার্ড এক্সট্র্যাক্টর (১০টি)",
+    "color": "#A855F7",
+    "scripts": [
+      {
+        "name": "২১. ডাইরেক্ট ইন-ব্রাউজার MP4 স্ক্যানার (No API)",
+        "code": "if(window.__b30Sniff)window.__b30Sniff.openDirectMediaSheet();else alert('Sniffer loading...');"
+      },
+      {
+        "name": "২২. X Video Card স্টুডিও ওপেন করো",
+        "code": "if(window.__b30Card)window.__b30Card.open();"
+      },
+      {
+        "name": "২৩. পেজের সব card:// URI কপি করো",
+        "code": "let m=[...new Set((document.body.innerHTML.match(/card:\\/\\/\\d{15,22}/g)||[]))];if(m.length&&window.BrsrBridge)window.BrsrBridge.copyText('Card URIs',m.join('\\n'));else alert('পেজে কোনো card:// পাওয়া যায়নি');"
+      },
+      {
+        "name": "২৪. সব HD ছবি (name=orig) লিংক কপি",
+        "code": "let imgs=window.__b30Sniff?window.__b30Sniff.scanAllHdImages():[];if(imgs.length&&window.BrsrBridge)window.BrsrBridge.copyText('HD Images ('+imgs.length+')',imgs.join('\\n'));else alert('কোনো HD ছবি পাওয়া যায়নি');"
+      },
+      {
+        "name": "২৫. সব ভিডিও আনমিউট + প্লে (স্নিফ বুস্ট)",
+        "code": "let c=0;document.querySelectorAll('video').forEach(v=>{v.muted=false;v.play().catch(()=>{});c++;});alert('▶️ '+c+'টি ভিডিও প্লে হয়েছে!');"
+      },
+      {
+        "name": "২৬. সব ভিডিও মিউট করো (ডাটা সেভার)",
+        "code": "document.querySelectorAll('video').forEach(v=>v.muted=true);alert('🔇 সব ভিডিও মিউট হয়েছে');"
+      },
+      {
+        "name": "২৭. ডাইরেক্ট X Ads Manager ওপেন",
+        "code": "location.href='https://ads.x.com/';"
+      },
+      {
+        "name": "২৮. ডাইরেক্ট Compose Post ওপেন",
+        "code": "location.href='https://x.com/compose/post';"
+      },
+      {
+        "name": "২৯. টপ পোস্ট অটো-পিন (Auto-Pin)",
+        "code": "document.querySelector('[data-testid=\"caret\"]')?.click();setTimeout(()=>{let p=[...document.querySelectorAll('[role=\"menuitem\"]')].find(e=>/Pin/i.test(e.textContent));if(p){p.click();setTimeout(()=>document.querySelector('[data-testid=\"confirmationSheetConfirm\"]')?.click(),350);}else alert('Pin অপশন পাওয়া যায়নি');},450);"
+      },
+      {
+        "name": "৩০. পেজের সব মিডিয়া টুইট লিংক কপি",
+        "code": "let ls=[...new Set([...document.querySelectorAll('article')].filter(a=>a.querySelector('video,img[src*=\"pbs.twimg.com/media\"]')).map(a=>a.querySelector('a[href*=\"/status/\"]')?.getAttribute('href')).filter(Boolean).map(h=>'https://x.com'+h.split('?')[0]))];if(ls.length&&window.BrsrBridge)window.BrsrBridge.copyText('Media Tweets ('+ls.length+')',ls.join('\\n'));else alert('মিডিয়া টুইট নেই');"
+      }
+    ]
+  },
+  {
+    "category": "🔍 ৪. স্ক্র্যাপার, ইউজারনেম ও অ্যাকাউন্ট হেল্পার (১০টি)",
+    "color": "#00E5FF",
+    "scripts": [
+      {
+        "name": "৩১. ফোর্স নিজস্ব @Username ফেচ ও সেভ",
+        "code": "if(window.__b30ForceUserFetch)window.__b30ForceUserFetch(true);else alert('User fetcher loading...');"
+      },
+      {
+        "name": "৩২. পেজের সব Tweet লিংক কপি (৫০টি)",
+        "code": "if(window.__b30Auto)window.__b30Auto.scrapeTweetLinks();"
+      },
+      {
+        "name": "৩৩. পেজের সব @Username হ্যান্ডেল কপি",
+        "code": "if(window.__b30Auto)window.__b30Auto.scrapeHandles();"
+      },
+      {
+        "name": "৩৪. টার্গেট প্রোফাইল ক্লোন (নাম+বায়ো+ছবি)",
+        "code": "if(window.__b30Auto)window.__b30Auto.cloneProfileInfo();"
+      },
+      {
+        "name": "৩৫. সব টুইটের ক্যাপশন টেক্সট কপি",
+        "code": "let ts=[...document.querySelectorAll('[data-testid=\"tweetText\"]')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,25);if(ts.length&&window.BrsrBridge)window.BrsrBridge.copyText('Captions ('+ts.length+')',ts.join('\\n---\\n'));else alert('কোনো ক্যাপশন নেই');"
+      },
+      {
+        "name": "৩৬. পেজের সব এক্সটার্নাল অফার লিংক কপি",
+        "code": "let ls=[...new Set([...document.querySelectorAll('a[href^=\"http\"]')].map(a=>a.href).filter(u=>!u.includes('x.com')&&!u.includes('twitter.com')))].slice(0,40);if(ls.length&&window.BrsrBridge)window.BrsrBridge.copyText('External Links ('+ls.length+')',ls.join('\\n'));else alert('কোনো এক্সটার্নাল লিংক নেই');"
+      },
+      {
+        "name": "৩৭. সাইনআপ ফর্ম অটো-ফিল (অফলাইন ID)",
+        "code": "try{let id=JSON.parse(window.BrsrBridge.genOfflineId());let sv=(el,v)=>{let p=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');if(p&&p.set)p.set.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};document.querySelectorAll('input').forEach(el=>{let k=((el.name||'')+(el.placeholder||'')).toLowerCase();if(el.type==='password'||k.includes('pass'))sv(el,id.pass);else if(k.includes('name'))sv(el,id.name);else if(k.includes('user'))sv(el,id.user);});alert('✅ অটো-ফিল: '+id.name+' / '+id.pass);}catch(e){alert('Err:'+e);}"
+      },
+      {
+        "name": "৩৮. প্রোফাইল এডিট পেজ ওপেন (Bio/Avatar)",
+        "code": "location.href='https://x.com/settings/profile';"
+      },
+      {
+        "name": "৩৯. পাসওয়ার্ড ও সিকিউরিটি সেটিংস ওপেন",
+        "code": "location.href='https://x.com/settings/account';"
+      },
+      {
+        "name": "৪০. নিজস্ব প্রোফাইল স্ট্যাটাস ও ফলোয়ার সামারি",
+        "code": "let nm=document.querySelector('[data-testid=\"UserName\"]')?.innerText||location.href;let fl=[...document.querySelectorAll('a[href$=\"/verified_followers\"],a[href$=\"/followers\"],a[href$=\"/following\"]')].map(a=>a.innerText).join(' | ');alert('📊 Profile Info:\\n'+nm+'\\n'+fl);"
+      }
+    ]
+  },
+  {
+    "category": "🛡️ ৫. স্টিলথ, UI ক্লিনআপ ও স্পিড ইউটিলিটি (১০টি)",
+    "color": "#EC4899",
+    "scripts": [
+      {
+        "name": "৪১. PixelScan.net ফিঙ্গারপ্রিন্ট টেস্ট",
+        "code": "location.href='https://pixelscan.net/';"
+      },
+      {
+        "name": "৪২. BrowserScan.net বট চেক",
+        "code": "location.href='https://www.browserscan.net/';"
+      },
+      {
+        "name": "৪৩. Duck.ai ফ্রি চ্যাট ওপেন",
+        "code": "location.href='https://duck.ai/';"
+      },
+      {
+        "name": "৪৪. জুম ৮৫% পারফেক্ট রিসেট",
+        "code": "document.documentElement.style.zoom='0.85';if(window.BrsrBridge)window.BrsrBridge.setZoomPct(85);"
+      },
+      {
+        "name": "৪৫. জুম ১০০% নরমাল রিসেট",
+        "code": "document.documentElement.style.zoom='1';if(window.BrsrBridge)window.BrsrBridge.setZoomPct(100);"
+      },
+      {
+        "name": "৪৬. X সাইনআপ/অ্যাপ পপআপ ব্যানার হাইড",
+        "code": "document.querySelectorAll('[data-testid=\"BottomBar\"],[data-testid=\"sheetDialog\"],[role=\"dialog\"]').forEach(e=>{if(/Get the app|Sign up|Log in/i.test(e.innerText))e.style.display='none';});alert('🧹 পপআপ ব্যানার সরানো হয়েছে ✅');"
+      },
+      {
+        "name": "৪৭. সব প্রমোটেড/Ad পোস্ট হাইড করো",
+        "code": "let c=0;document.querySelectorAll('article').forEach(a=>{if(/\\bAd\\b|Promoted/.test(a.innerText)){a.style.display='none';c++;}});alert('🚫 '+c+'টি Ad পোস্ট হাইড হয়েছে');"
+      },
+      {
+        "name": "৪৮. নাইট আই-কমফোর্ট ডিমার টগল",
+        "code": "let d=document.getElementById('_b30_dim');if(d)d.remove();else{d=document.createElement('div');d.id='_b30_dim';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.22);pointer-events:none;z-index:2147483640;';document.body.appendChild(d);}"
+      },
+      {
+        "name": "৪৯. লাইভ ফিঙ্গারপ্রিন্ট সেলফ-চেক অ্যালার্ট",
+        "code": "alert('🛡️ LIVE STEALTH CHECK\\n• webdriver: '+navigator.webdriver+'\\n• UA: '+navigator.userAgent+'\\n• Cores: '+navigator.hardwareConcurrency+' | RAM: '+navigator.deviceMemory+'GB\\n• Lang: '+navigator.language+' | TZ: '+new Date().getTimezoneOffset());"
+      },
+      {
+        "name": "৫০. পেজ টপ-এ জাম্প (Scroll Top)",
+        "code": "window.scrollTo({top:0,behavior:'smooth'});"
+      }
+    ]
+  }
+]

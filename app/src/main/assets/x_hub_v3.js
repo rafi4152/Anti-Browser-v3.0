@@ -23,41 +23,81 @@
   document.addEventListener("blur", e => capInput(e.target), true);
   document.addEventListener("change", e => capInput(e.target), true);
 
-  // 3-Layer Exact Own X Username Detector
-  async function detectOwnXUser() {
-    if (!/(^|\.)(x|twitter)\.com$/i.test(location.hostname) || !window.BrsrBridge) return;
-    const resSet = new Set(["home","explore","notifications","messages","i","settings","compose","search","login","signup","tos","privacy","bookmarks","lists","communities","jobs","grok"]);
-    let sent = "";
-    const emit = (u) => {
-      const c = (u || "").replace(/^@/, "").trim();
-      if (/^[A-Za-z0-9_]{2,15}$/.test(c) && !resSet.has(c.toLowerCase()) && c !== sent) {
-        sent = c;
-        try { window.BrsrBridge.onUserDetected(c); } catch (e) {}
+  // 4-Layer Rock-Solid Token-Login Own X Username Auto-Fetcher
+  const _resUserSet = new Set(["home","explore","notifications","messages","i","settings","compose","search","login","signup","tos","privacy","bookmarks","lists","communities","jobs","grok","logout"]);
+  let _sentOwnUser = "";
+  function _emitOwnUser(u, showToast) {
+    const c = String(u || "").replace(/^@/, "").trim();
+    if (/^[A-Za-z0-9_]{2,15}$/.test(c) && !_resUserSet.has(c.toLowerCase())) {
+      if (c !== _sentOwnUser) {
+        _sentOwnUser = c;
+        try { if (window.BrsrBridge) window.BrsrBridge.onUserDetected(c); } catch (e) {}
       }
-    };
+      if (showToast) alert("✅ ইউজারনেম ফেচ ও সেভ হয়েছে: @" + c);
+      return true;
+    }
+    return false;
+  }
+
+  const _uOrigFetch = window.fetch;
+  window.fetch = function(u, o) {
+    return _uOrigFetch.call(this, u, o).then(r => {
+      try {
+        const s = typeof u === "string" ? u : (u && u.url ? u.url : "");
+        if (!_sentOwnUser && (s.includes("account/settings.json") || s.includes("Viewer") || s.includes("verify_credentials"))) {
+          r.clone().text().then(t => {
+            const m = t.match(/"screen_name"\s*:\s*"([A-Za-z0-9_]{2,15})"/);
+            if (m && m[1]) _emitOwnUser(m[1], false);
+          }).catch(() => {});
+        }
+      } catch (e) {}
+      return r;
+    });
+  };
+
+  async function detectOwnXUser(manualAlert) {
+    if (!/(^|\.)(x|twitter)\.com$/i.test(location.hostname) || !window.BrsrBridge) return;
+    try {
+      const sc = [...document.scripts].find(s => (s.textContent || "").includes("__INITIAL_STATE__"));
+      if (sc) {
+        const m = sc.textContent.match(/"screen_name"\s*:\s*"([A-Za-z0-9_]{2,15})"/);
+        if (m && m[1] && _emitOwnUser(m[1], manualAlert)) return;
+      }
+    } catch (e) {}
+
     try {
       const ct0 = (document.cookie.match(/(?:^|;\s*)ct0=([^;]+)/) || [])[1];
       if (ct0) {
-        const r = await fetch("https://x.com/i/api/1.1/account/settings.json", {
+        const r = await _uOrigFetch("https://x.com/i/api/1.1/account/settings.json", {
           credentials: "include",
           headers: { "authorization": "Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA", "x-csrf-token": ct0, "x-twitter-active-user": "yes", "x-twitter-auth-type": "OAuth2Session" }
         });
-        if (r.ok) { const j = await r.json(); if (j && j.screen_name) { emit(j.screen_name); return; } }
+        if (r.ok) { const j = await r.json(); if (j && j.screen_name && _emitOwnUser(j.screen_name, manualAlert)) return; }
       }
     } catch (e) {}
+
+    const scanDom = () => {
+      try {
+        const sw = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+        if (sw && sw.innerText) { const m = sw.innerText.match(/@([A-Za-z0-9_]{2,15})/); if (m && m[1] && _emitOwnUser(m[1], manualAlert)) return true; }
+        const pl = document.querySelector('a[data-testid="AppTabBar_Profile_Link"],a[data-testid="DashButton_ProfileIcon_Link"]');
+        if (pl && pl.getAttribute("href")) { const seg = pl.getAttribute("href").replace(/^\//, "").split("/")[0]; if (seg && _emitOwnUser(seg, manualAlert)) return true; }
+      } catch (e) {}
+      return false;
+    };
+    if (scanDom()) return;
+
     let tries = 0;
     const tmr = setInterval(() => {
       tries++;
-      try {
-        const sw = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
-        if (sw && sw.innerText) { const m = sw.innerText.match(/@([A-Za-z0-9_]{2,15})/); if (m && m[1]) { emit(m[1]); clearInterval(tmr); return; } }
-        const pl = document.querySelector('a[data-testid="AppTabBar_Profile_Link"],a[data-testid="DashButton_ProfileIcon_Link"]');
-        if (pl && pl.getAttribute("href")) { const seg = pl.getAttribute("href").replace(/^\//, "").split("/")[0]; if (seg) { emit(seg); clearInterval(tmr); return; } }
-      } catch (e) {}
-      if (tries >= 8) clearInterval(tmr);
-    }, 2200);
+      if (_sentOwnUser || scanDom() || tries >= 20) {
+        clearInterval(tmr);
+        if (manualAlert && !_sentOwnUser) alert("⚠️ ইউজারনেম এখনো লোড হয়নি—Home পেজ লোড হলে আবার চেষ্টা করো!");
+      }
+    }, 2000);
   }
-  detectOwnXUser();
+  window.__b30ForceUserFetch = detectOwnXUser;
+  detectOwnXUser(false);
 
   function mount() {
     if (!document.body || document.getElementById("_b30_dock")) return;

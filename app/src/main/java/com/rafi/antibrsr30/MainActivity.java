@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(36), dp(36)); blp.setMargins(0, 0, dp(8), 0); badge.setLayoutParams(blp);
 
         TextView title = new TextView(this); title.setText("ANTI BRSR 3.0"); title.setSingleLine(true);
-        title.setTextColor(Color.parseColor("#FACC15")); title.setTextSize(13.5f * DevConfigStore.getFontScale(this)); title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(Color.parseColor("#FACC15")); title.setTextSize(13.0f * DevConfigStore.getFontScale(this)); title.setTypeface(null, Typeface.BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         Button bAi = new Button(this); bAi.setText("🤖 AI"); bAi.setTextColor(Color.WHITE); bAi.setTextSize(10.8f); bAi.setAllCaps(false); bAi.setTypeface(null, Typeface.BOLD);
@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); slp.setMargins(dp(5), 0, 0, 0); bSel.setLayoutParams(slp);
         bSel.setOnClickListener(v -> { feedback(v); selectMode = !selectMode; if (!selectMode) selectedIds.clear(); buildRootShell(); renderActiveTab(); });
 
-        Button bHosp = new Button(this); bHosp.setText("🏥"); bHosp.setTextSize(13.5f); bHosp.setMinHeight(0); bHosp.setMinimumHeight(0); bHosp.setPadding(dp(8), dp(6), dp(8), dp(6));
+        Button bHosp = new Button(this); bHosp.setText("🏥"); bHosp.setTextSize(13.0f); bHosp.setMinHeight(0); bHosp.setMinimumHeight(0); bHosp.setPadding(dp(8), dp(6), dp(8), dp(6));
         bHosp.setBackground(btn3DBox("#E11D48", "#9F1239", "#FDA4AF", 14));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); hlp.setMargins(dp(5), 0, 0, 0); bHosp.setLayoutParams(hlp);
         bHosp.setOnClickListener(v -> { feedback(v); MainDevAndSuperKitHelper.showAppHospitalDialog(this); });
@@ -350,6 +350,21 @@ public class MainActivity extends Activity {
             perm.addView(tv); perm.setOnClickListener(v -> requestAllFilesPermission()); contentContainer.addView(perm);
         }
 
+        // GoLogin-Style Active Running Profiles Bar (Max 10 concurrent, Zero duplicates!)
+        int runCnt = ActiveSessionRegistry.count(), maxRun = ActiveSessionRegistry.getMaxOpenLimit(this);
+        if (runCnt > 0) {
+            LinearLayout rb = new LinearLayout(this); rb.setOrientation(LinearLayout.HORIZONTAL); rb.setGravity(Gravity.CENTER_VERTICAL);
+            rb.setBackground(btn3DBox("#065F46", "#064E3B", "#00E676", 11)); rb.setPadding(dp(10), dp(7), dp(8), dp(7));
+            LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rblp.setMargins(0, 0, 0, dp(8)); rb.setLayoutParams(rblp);
+            TextView tvR = new TextView(this);
+            tvR.setText("🟢 চালু প্রোফাইল: " + runCnt + " / " + maxRun + " (মাল্টি-প্রোফাইল অ্যাক্টিভ)");
+            tvR.setTextColor(Color.parseColor("#A7F3D0")); tvR.setTextSize(11f); tvR.setTypeface(null, Typeface.BOLD);
+            tvR.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button bStopAll = miniBtn("⏹️ সব বন্ধ", "#E11D48", "#9F1239", v -> { ActiveSessionRegistry.stopAll(this); renderActiveTab(); Toast.makeText(this, "⏹️ সব প্রোফাইল বন্ধ করা হয়েছে ✅", Toast.LENGTH_SHORT).show(); });
+            rb.addView(tvR); rb.addView(bStopAll); contentContainer.addView(rb);
+        }
+
         // Search + Compact Toggle + Power Bolt
         LinearLayout sRow = new LinearLayout(this); sRow.setOrientation(LinearLayout.HORIZONTAL); sRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams srlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); srlp.setMargins(0, 0, 0, dp(8)); sRow.setLayoutParams(srlp);
@@ -463,16 +478,29 @@ public class MainActivity extends Activity {
 
             LinearLayout mid = new LinearLayout(this); mid.setOrientation(LinearLayout.VERTICAL); mid.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             TextView tvT = new TextView(this); tvT.setText(name + (tag.isEmpty() ? "" : " [" + tag + "]")); tvT.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); tvT.setTextSize((compact ? 12.2f : 13.3f) * fs); tvT.setTypeface(null, Typeface.BOLD); tvT.setSingleLine(true);
-            String stIcon = "LIVE".equals(st) ? "🟢 LIVE" : ("SUSPENDED".equals(st) ? "🔴 COMEBACK" : "🟡 " + st);
-            TextView tvM = new TextView(this); tvM.setText(stIcon + (u.isEmpty() ? "" : (" • @" + u)) + " • 🌐 " + (px.isEmpty() ? "Direct" : px));
-            tvM.setTextColor(Color.parseColor(DevConfigStore.txtSub(this))); tvM.setTextSize((compact ? 9.8f : 10.6f) * fs); tvM.setSingleLine(true);
+            boolean isRunning = ActiveSessionRegistry.isRunning(pid);
+            String lastOp = p.optString("last_opened", "");
+            String stIcon = (isRunning ? "🟢 চলছে • " : "") + ("LIVE".equals(st) ? "LIVE" : ("SUSPENDED".equals(st) ? "🔴 DEAD" : st));
+            TextView tvM = new TextView(this); tvM.setText(stIcon + (u.isEmpty() ? "" : (" • @" + u)) + (lastOp.isEmpty() ? "" : (" • 🕒 " + lastOp)));
+            tvM.setTextColor(Color.parseColor(isRunning ? "#00E676" : DevConfigStore.txtSub(this))); tvM.setTextSize((compact ? 9.6f : 10.3f) * fs); tvM.setSingleLine(true);
             mid.addView(tvT); mid.addView(tvM); topRow.addView(mid);
 
             int bSz = compact ? 34 : 40;
-            Button bPlay = new Button(this); bPlay.setText("▶"); bPlay.setTextColor(Color.BLACK); bPlay.setTextSize(13); bPlay.setMinHeight(0); bPlay.setMinimumHeight(0);
-            bPlay.setBackground(btn3DBox("#34FA92", "#00C853", "#FACC15", 19));
+            Button bPlay = new Button(this); bPlay.setText(isRunning ? "⏹" : "▶"); bPlay.setTextColor(isRunning ? Color.WHITE : Color.BLACK); bPlay.setTextSize(13); bPlay.setMinHeight(0); bPlay.setMinimumHeight(0);
+            bPlay.setBackground(isRunning ? btn3DBox("#F43F5E", "#BE123C", "#FDA4AF", 19) : btn3DBox("#34FA92", "#00C853", "#FACC15", 19));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); plp.setMargins(dp(5), 0, dp(4), 0); bPlay.setLayoutParams(plp);
-            bPlay.setOnClickListener(v -> { feedback(v); launchProfile(idx); });
+            bPlay.setOnClickListener(v -> {
+                feedback(v);
+                if (isRunning) { ActiveSessionRegistry.markStopped(this, pid); renderActiveTab(); Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show(); }
+                else launchProfile(idx);
+            });
+            if (isRunning) {
+                Button bResume = new Button(this); bResume.setText("↗"); bResume.setTextColor(Color.BLACK); bResume.setTextSize(13); bResume.setMinHeight(0); bResume.setMinimumHeight(0);
+                bResume.setBackground(btn3DBox("#38BDF8", "#0284C7", null, 19));
+                LinearLayout.LayoutParams rlp2 = new LinearLayout.LayoutParams(dp(bSz), dp(bSz)); rlp2.setMargins(dp(3), 0, dp(2), 0); bResume.setLayoutParams(rlp2);
+                bResume.setOnClickListener(v -> { feedback(v); launchProfile(idx); });
+                topRow.addView(bResume);
+            }
 
             Button bMenu = new Button(this); bMenu.setText("⋮"); bMenu.setTextColor(Color.WHITE); bMenu.setTextSize(16); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0);
             bMenu.setBackground(btn3DBox("#14532D", "#0A2B18", "#00E676", 10)); bMenu.setLayoutParams(new LinearLayout.LayoutParams(dp(32), dp(bSz)));
@@ -501,8 +529,18 @@ public class MainActivity extends Activity {
     }
 
     private void launchProfile(int idx) {
-        try { JSONObject p = profiles.getJSONObject(idx); Intent in = new Intent(this, BrowserActivity.class); in.putExtra("profile_idx", idx); in.putExtra("profile_json", p.toString()); startActivity(in); }
-        catch (Exception e) { ProfileStore.logBug(this, "OPEN_ERR", e.toString()); }
+        try {
+            JSONObject p = profiles.getJSONObject(idx);
+            if (!ActiveSessionRegistry.markOpened(this, p)) {
+                Toast.makeText(this, "⚠️ সর্বোচ্চ " + ActiveSessionRegistry.getMaxOpenLimit(this) + "টি প্রোফাইল চালু আছে—আগে একটি ⏹ বন্ধ করো!", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Intent in = new Intent(this, BrowserActivity.class);
+            in.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            in.putExtra("profile_idx", idx);
+            in.putExtra("profile_json", p.toString());
+            startActivity(in);
+        } catch (Exception e) { ProfileStore.logBug(this, "OPEN_ERR", e.toString()); }
     }
 
     private void openRawJsonEditor(final int idx) {

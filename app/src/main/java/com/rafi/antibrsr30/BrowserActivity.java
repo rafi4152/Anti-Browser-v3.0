@@ -142,6 +142,37 @@ public class BrowserActivity extends Activity {
         loadProfileFromIntent(getIntent());
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (profile != null && DevConfigStore.isAutoSnapshot(this)) {
+            CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
+        }
+        loadProfileFromIntent(intent);
+    }
+
+    public void showActiveProfilesSwitcher() {
+        final List<JSONObject> running = ActiveSessionRegistry.getRunningList();
+        if (running.isEmpty()) { Toast.makeText(this, "কোনো অ্যাক্টিভ প্রোফাইল নেই!", Toast.LENGTH_SHORT).show(); return; }
+        String[] labels = new String[running.size()];
+        for (int i = 0; i < running.size(); i++) {
+            JSONObject o = running.get(i);
+            boolean cur = profile != null && o.optString("id").equals(profile.optString("id"));
+            labels[i] = (cur ? "🟢 [ACTIVE] " : "⚡ ") + o.optString("name") + " (" + o.optString("last_opened", "") + ")";
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("🔄 খোলা প্রোফাইল সুইচার (" + running.size() + "/" + ActiveSessionRegistry.getMaxOpenLimit(this) + ")")
+            .setItems(labels, (d, w) -> {
+                JSONObject target = running.get(w);
+                if (profile != null && DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id"));
+                Intent fake = new Intent();
+                fake.putExtra("profile_json", target.toString());
+                loadProfileFromIntent(fake);
+            })
+            .setNegativeButton("বন্ধ", null).show();
+    }
+
     private void loadProfileFromIntent(Intent intent) {
         try {
             currentProfileIdx = intent.getIntExtra("profile_idx", 0);
@@ -151,6 +182,7 @@ public class BrowserActivity extends Activity {
             liveZoomPct = profile.has("zoom_pct") ? profile.optInt("zoom_pct", DevConfigStore.getDefaultZoomPct(this)) : DevConfigStore.getDefaultZoomPct(this);
         } catch (Exception e) { profile = new JSONObject(); }
 
+        ActiveSessionRegistry.markOpened(this, profile);
         setTaskDescription(new ActivityManager.TaskDescription("⚡ " + profile.optString("name", "Profile") + " • 3.0"));
         CookieVaultEngine.restoreProfileCookies(this, profile.optString("id"), profile.optString("cookies_header", ""));
         applyProxy(profile.optString("proxy", ""));
@@ -355,7 +387,7 @@ public class BrowserActivity extends Activity {
         bot.addView(botBtn("🏠", "#1A3A2E", "#0C2119", Color.parseColor("#00E676"), 0.68f, v -> { if (DevConfigStore.isAutoSnapshot(this)) CookieVaultEngine.snapshotProfileCookies(this, profile.optString("id")); finish(); }));
         bot.addView(botBtn("🎬 X Video Card", "#A855F7", "#6B21A8", Color.WHITE, 1.75f, v -> launchCardStudio()));
         bot.addView(botBtn("🍪ভল্ট", "#14532D", "#0A2B18", Color.parseColor("#FACC15"), 0.92f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
-        bot.addView(botBtn("⚡NEXT", "#00E676", "#059669", Color.BLACK, 1.0f, v -> turboNextProfile(false)));
+        bot.addView(botBtn("📜50স্ক্রিপ্ট", "#00E676", "#059669", Color.BLACK, 1.15f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
 
         root.addView(top); root.addView(webContainer); root.addView(bot);
         setContentView(root);
