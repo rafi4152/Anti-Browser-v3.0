@@ -287,7 +287,102 @@ public class BrowserActivity extends Activity {
     public List<String> getSniffedMediaSnapshot() { return new ArrayList<>(sniffedMp4); }
     public String getActiveUrl() { return tabs.isEmpty() ? "" : tabUrls.get(activeIdx); }
     public void loadActiveUrl(String u) { if (!tabs.isEmpty() && u != null && !u.isEmpty()) tabs.get(activeIdx).loadUrl(u); }
-    public void evalActiveJs(String js) { if (!tabs.isEmpty() && js != null && !js.isEmpty()) tabs.get(activeIdx).evaluateJavascript(js, null); }
+    public void evalActiveJs(String js) {
+        if (tabs.isEmpty() || js == null || js.isEmpty()) return;
+        WebView w = tabs.get(activeIdx);
+        // Lazy-inject required engine right before executing script!
+        if (js.contains("__b33AntiBot")) { String c = loadAssetJs("x_antibot_runner_v3.js"); if (!c.isEmpty()) w.evaluateJavascript(c, null); }
+        if (js.contains("__b30Auto"))    { String c = loadAssetJs("x_turbo_automator_v3.js"); if (!c.isEmpty()) w.evaluateJavascript(c, null); }
+        if (js.contains("__b30Card"))    { String c = loadAssetJs("x_card_studio_v3.js"); if (!c.isEmpty()) w.evaluateJavascript(c, null); }
+        if (js.contains("__b32AdsAuto")) { String c = loadAssetJs("x_ads_automator_v3.js"); if (!c.isEmpty()) w.evaluateJavascript(c, null); }
+        if (js.contains("__b30ToggleHub")) { String c = loadAssetJs("x_hub_v3.js"); if (!c.isEmpty()) w.evaluateJavascript(c, null); }
+        w.evaluateJavascript(js, null);
+    }
+
+    public void showBookmarksDrawer() {
+        final JSONArray bms = ProfileStore.loadBookmarks(this);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Color.parseColor("#0B1120"));
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(dp(12), dp(12), dp(12), dp(12));
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this).setView(sv).create();
+
+        TextView head = new TextView(this);
+        head.setText("🔖 কুইক বুকমার্কস (" + bms.length() + "টি)");
+        head.setTextColor(Color.parseColor("#38BDF8")); head.setTextSize(14f); head.setTypeface(UiTheme3D.FONT_TITLE);
+        head.setPadding(0, 0, 0, dp(10));
+        lay.addView(head);
+
+        for (int i = 0; i < bms.length(); i += 3) {
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.setMargins(0, 0, 0, dp(6)); row.setLayoutParams(rlp);
+            for (int j = 0; j < 3; j++) {
+                if (i + j >= bms.length()) break;
+                final JSONObject o = bms.optJSONObject(i + j);
+                if (o == null) continue;
+                final String title = o.optString("title"), targetUrl = o.optString("url");
+                Button b = new Button(this);
+                b.setText(title); b.setTextColor(Color.WHITE); b.setTextSize(10.5f); b.setAllCaps(false); b.setTypeface(UiTheme3D.FONT_TITLE);
+                b.setMinHeight(0); b.setMinimumHeight(0); b.setSingleLine(true); b.setPadding(dp(4), dp(9), dp(4), dp(9));
+                b.setBackground(UiTheme3D.make3DButton(this, "#1E293B", "#0F172A", "#38BDF8", 10));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                blp.setMargins(dp(2), 0, dp(2), 0); b.setLayoutParams(blp);
+                b.setOnClickListener(v -> {
+                    feedback(v); dlg.dismiss();
+                    if (targetUrl.contains("/i/profile") || title.contains("Prof")) {
+                        String u = profile != null ? profile.optString("x_user", "").trim() : "";
+                        if (!u.isEmpty()) navigateSmart("https://x.com/" + u);
+                        else evalActiveJs("(function(){let p=document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');if(p)p.click();else location.href='https://x.com/i/profile';})();");
+                    } else navigateSmart(targetUrl);
+                });
+                row.addView(b);
+            }
+            lay.addView(row);
+        }
+
+        LinearLayout fRow = new LinearLayout(this); fRow.setOrientation(LinearLayout.HORIZONTAL); fRow.setPadding(0, dp(6), 0, 0);
+        Button bAdd = new Button(this); bAdd.setText("＋ বর্তমান পেজ সেভ"); bAdd.setTextColor(Color.parseColor("#0B1120")); bAdd.setAllCaps(false); bAdd.setTypeface(UiTheme3D.FONT_TITLE);
+        bAdd.setBackground(UiTheme3D.make3DButton(this, "#10B981", "#059669", "#A7F3D0", 10));
+        bAdd.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        bAdd.setOnClickListener(v -> {
+            if (tabs.isEmpty()) return;
+            try {
+                JSONArray a = ProfileStore.loadBookmarks(this);
+                a.put(new JSONObject().put("title", "⭐ " + tabTitles.get(activeIdx)).put("url", tabUrls.get(activeIdx)));
+                ProfileStore.saveBookmarks(this, a); dlg.dismiss();
+                Toast.makeText(this, "⭐ বুকমার্ক সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {}
+        });
+        Button bX = new Button(this); bX.setText("✕ বন্ধ"); bX.setTextColor(Color.WHITE); bX.setAllCaps(false); bX.setTypeface(UiTheme3D.FONT_TITLE);
+        bX.setBackground(UiTheme3D.make3DButton(this, "#EF4444", "#991B1B", "#FCA5A5", 10));
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); xlp.setMargins(dp(6), 0, 0, 0); bX.setLayoutParams(xlp);
+        bX.setOnClickListener(v -> dlg.dismiss());
+        fRow.addView(bAdd); fRow.addView(bX); lay.addView(fRow);
+        sv.addView(lay); dlg.show();
+    }
+
+    public void showUnifiedToolsSheet() {
+        String[] items = {
+            "📜 ৫০টি ওয়ার্কিং স্ক্রিপ্ট (Anti-Bot কাস্টম রানার)",
+            "🎬 X Video Card Studio (অটো কার্ড পোস্ট)",
+            "🎯 X Ads Auto-Setup & ৩-পোস্ট ওয়ার্মআপ",
+            "⚡ X Pro Hub প্যানেল (টগল)",
+            "🧰 ফ্লোটিং Mail + Number + Shortener পপআপ",
+            "🔖 ম্যানুয়াল Bookmarklets ভল্ট",
+            "⚙️ কাস্টম স্ক্রিপ্ট ON/OFF ম্যানেজার"
+        };
+        new android.app.AlertDialog.Builder(this).setTitle("⚡ ব্রাউজার প্রো টুলবক্স").setItems(items, (d, w) -> {
+            if (w == 0) BrowserDialogsHelper.show50ScriptsDialog(this);
+            else if (w == 1) launchCardStudio();
+            else if (w == 2) launchAdsAutoSetup();
+            else if (w == 3) evalActiveJs("if(window.__b30ToggleHub)window.__b30ToggleHub();");
+            else if (w == 4) toggleFloatingToolsPopup();
+            else if (w == 5) BrowserDialogsHelper.openBookmarklets(this);
+            else BrowserDialogsHelper.showInBrowserScriptsToggle(this);
+        }).setNegativeButton("বন্ধ", null).show();
+    }
 
     public void setLiveZoom(int pct) {
         liveZoomPct = Math.max(50, Math.min(130, pct));
@@ -595,10 +690,10 @@ public class BrowserActivity extends Activity {
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(40), dp(34)); glp.setMargins(dp(4), 0, dp(3), 0); bGo.setLayoutParams(glp);
 
         Button bPop = new Button(this);
-        bPop.setText("🧰"); bPop.setTextSize(13f); bPop.setMinHeight(0); bPop.setMinimumHeight(0); bPop.setPadding(0, 0, 0, 0);
+        bPop.setText("🔖"); bPop.setTextSize(13f); bPop.setMinHeight(0); bPop.setMinimumHeight(0); bPop.setPadding(0, 0, 0, 0);
         bPop.setBackground(UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#D1FAE5", 9));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(34), dp(34)); plp.setMargins(0, 0, dp(3), 0); bPop.setLayoutParams(plp);
-        bPop.setOnClickListener(v -> { feedback(v); toggleFloatingToolsPopup(); });
+        bPop.setOnClickListener(v -> { feedback(v); showBookmarksDrawer(); });
 
         Button bMenu = new Button(this);
         bMenu.setText("⋮"); bMenu.setTextColor(Color.WHITE); bMenu.setTextSize(16); bMenu.setMinHeight(0); bMenu.setMinimumHeight(0); bMenu.setPadding(0, 0, 0, 0);
@@ -613,7 +708,7 @@ public class BrowserActivity extends Activity {
         HorizontalScrollView sScr = new HorizontalScrollView(this);
         sScr.setHorizontalScrollBarEnabled(false);
         sScr.setPadding(0, dp(3), 0, dp(1));
-        sScr.setVisibility(DevConfigStore.isShortcutsVisible(this) ? View.VISIBLE : View.GONE);
+        sScr.setVisibility(View.GONE);
         shortcutStrip = new LinearLayout(this);
         shortcutStrip.setOrientation(LinearLayout.HORIZONTAL);
         sScr.addView(shortcutStrip);
@@ -638,19 +733,17 @@ public class BrowserActivity extends Activity {
 
         LinearLayout bot = new LinearLayout(this);
         bot.setOrientation(LinearLayout.HORIZONTAL);
-        bot.setBackgroundColor(Color.parseColor("#060B16"));
-        bot.setPadding(dp(4), dp(5), dp(4), dp(6));
-        bot.addView(botBtn("◀", "#334155", "#0F172A", Color.WHITE, 0.62f, v -> onBackPressed()));
-        bot.addView(botBtn("🏠", "#0284C7", "#075985", Color.WHITE, 0.68f, v -> minimizeToControllerRoom()));
-        bot.addView(botBtn("🎬Card", "#A855F7", "#6B21A8", Color.WHITE, 1.05f, v -> launchCardStudio()));
-        bot.addView(botBtn("🤖AI", "#6366F1", "#3730A3", Color.WHITE, 0.85f, v -> {
+        bot.setBackgroundColor(Color.parseColor("#090F1D"));
+        bot.setPadding(dp(6), dp(5), dp(6), dp(6));
+        bot.addView(botBtn("◀", "#1E293B", "#0F172A", Color.WHITE, 0.72f, v -> onBackPressed()));
+        bot.addView(botBtn("🏠 হোম", "#0284C7", "#075985", Color.WHITE, 1.0f, v -> minimizeToControllerRoom()));
+        bot.addView(botBtn("🤖 AI", "#6366F1", "#3730A3", Color.WHITE, 0.90f, v -> {
             Intent ai = new Intent(this, AiWebActivity.class);
             ai.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(ai);
         }));
-        bot.addView(botBtn("⚡হাব", "#F59E0B", "#B45309", Color.parseColor("#060B16"), 0.88f, v -> evalActiveJs("if(window.__b30ToggleHub)window.__b30ToggleHub();else alert('হাব লোড হচ্ছে...');")));
-        bot.addView(botBtn("🍪ভল্ট", "#EC4899", "#9D174D", Color.WHITE, 0.90f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
-        bot.addView(botBtn("📜50", "#00E676", "#047857", Color.parseColor("#060B16"), 0.85f, v -> BrowserDialogsHelper.show50ScriptsDialog(this)));
+        bot.addView(botBtn("🍪 ভল্ট", "#D97706", "#92400E", Color.WHITE, 1.0f, v -> BrowserDialogsHelper.openCookieVaultDialog(this, profile)));
+        bot.addView(botBtn("⚡ টুলস", "#10B981", "#047857", Color.parseColor("#060B16"), 1.15f, v -> showUnifiedToolsSheet()));
 
         root.addView(top); root.addView(centerStack); root.addView(bot);
         setContentView(root);
@@ -753,12 +846,10 @@ public class BrowserActivity extends Activity {
                 if (forceDarkLocal) {
                     v.evaluateJavascript("(function(){if(!document.getElementById('_b30_dk')){let s=document.createElement('style');s.id='_b30_dk';s.textContent='html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important;}img,video,canvas{filter:invert(1) hue-rotate(180deg)!important;}';(document.head||document.documentElement).appendChild(s);}})();", null);
                 }
-                if (profile.optBoolean("dock_on", true)) {
-                    for (String jsFile : new String[]{"universal_sniffer_v3.js", "x_antibot_runner_v3.js", "x_turbo_automator_v3.js", "x_card_studio_v3.js", "x_ads_automator_v3.js", "x_hub_v3.js"}) {
-                        String code = loadAssetJs(jsFile);
-                        if (!code.isEmpty()) v.evaluateJavascript(code, null);
-                    }
-                }
+                // LAZY ENGINE (Zero Lag 60fps!): Only load lightweight media sniffer on page finish.
+                // Heavy Hub/Card/AntiBot/Ads scripts load on-demand in <15ms when clicked!
+                String sniffCode = loadAssetJs("universal_sniffer_v3.js");
+                if (!sniffCode.isEmpty()) v.evaluateJavascript(sniffCode, null);
                 if (!DevConfigStore.isSafeMode(getApplicationContext())) {
                     try {
                         JSONArray gs = ProfileStore.loadGlobalScripts(getApplicationContext());

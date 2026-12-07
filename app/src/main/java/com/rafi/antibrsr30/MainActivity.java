@@ -254,13 +254,13 @@ public class MainActivity extends Activity {
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView title = new TextView(this); title.setText("Anti Brsr 3.0"); title.setSingleLine(true);
         title.setTextColor(Color.parseColor(DevConfigStore.txtPrimary(this))); title.setTextSize(15f); title.setTypeface(UiTheme3D.FONT_TITLE);
-        TextView subT = new TextView(this); subT.setText("v3.3 ProMax • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
+        TextView subT = new TextView(this); subT.setText("v3.3 Pro Clean • " + (DevConfigStore.isFullStealthMask(this) ? "🛡️ Stealth ON" : "🟢 X-Safe"));
         subT.setTextColor(Color.parseColor("#38BDF8")); subT.setTextSize(9.8f); subT.setSingleLine(true);
         titleCol.addView(title); titleCol.addView(subT);
 
-        Button bAi = new Button(this); bAi.setText("🤖 AI"); bAi.setTextColor(Color.WHITE); bAi.setTextSize(11f); bAi.setAllCaps(false); bAi.setTypeface(null, Typeface.BOLD);
-        bAi.setMinHeight(0); bAi.setMinimumHeight(0); bAi.setPadding(dp(10), dp(7), dp(10), dp(7)); bAi.setBackground(UiTheme3D.make3DButton(this, "#818CF8", "#4338CA", "#E0E7FF", 12)); bAi.setTypeface(UiTheme3D.FONT_TITLE);
-        bAi.setOnClickListener(v -> { feedback(v); startActivity(new Intent(this, AiWebActivity.class)); });
+        Button bAi = new Button(this); bAi.setTag("TOP_TRASH_BTN"); bAi.setText("🗑️ " + trash.length()); bAi.setTextColor(Color.WHITE); bAi.setTextSize(11.5f); bAi.setAllCaps(false); bAi.setTypeface(UiTheme3D.FONT_TITLE);
+        bAi.setMinHeight(0); bAi.setMinimumHeight(0); bAi.setPadding(dp(11), dp(8), dp(11), dp(8)); bAi.setBackground(UiTheme3D.make3DButton(this, "#475569", "#1E293B", "#94A3B8", 11));
+        bAi.setOnClickListener(v -> { feedback(v); MainBulkAndTrashHelper.showDeepTrashHub(this); });
 
         Button bSel = new Button(this); bSel.setText(selectMode ? "✕" : "☑️ বাল্ক"); bSel.setTextColor(Color.WHITE); bSel.setTextSize(11f); bSel.setAllCaps(false); bSel.setTypeface(null, Typeface.BOLD);
         bSel.setMinHeight(0); bSel.setMinimumHeight(0); bSel.setPadding(dp(10), dp(7), dp(10), dp(7));
@@ -296,14 +296,13 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) bottomBar.setElevation(dp(8));
 
         bottomBar.addView(navItem("📚\nপ্রোফাইল", 0));
-        bottomBar.addView(navItem("⚙️\nসেটিংস", 1));
+        bottomBar.addView(navItem("🌐\nFree IP", 1));
         Button fabPlus = new Button(this); fabPlus.setText("+"); fabPlus.setTextColor(Color.parseColor("#0B0F17")); fabPlus.setTextSize(24); fabPlus.setTypeface(null, Typeface.BOLD);
-        fabPlus.setMinHeight(0); fabPlus.setMinimumHeight(0); fabPlus.setBackground(UiTheme3D.make3DButton(this, "#00FF9D", "#059669", "#FFFFFF", 25));
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(48), dp(48)); flp.setMargins(dp(6), 0, dp(6), 0); fabPlus.setLayoutParams(flp);
+        fabPlus.setMinHeight(0); fabPlus.setMinimumHeight(0); fabPlus.setBackground(UiTheme3D.make3DButton(this, "#10B981", "#059669", "#A7F3D0", 25));
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(50), dp(50)); flp.setMargins(dp(10), 0, dp(10), 0); fabPlus.setLayoutParams(flp);
         fabPlus.setOnClickListener(v -> { feedback(v); showCreateMenuDialog(); });
         bottomBar.addView(fabPlus);
-        bottomBar.addView(navItem("🛠️\nডেভ", 2));
-        bottomBar.addView(navItem("🧰\nসুপারকিট", 3));
+        bottomBar.addView(navItem("🧰\nPro Hub", 2));
 
         rootLayout.addView(topBar); rootLayout.addView(bulkBar); rootLayout.addView(mainScroll); rootLayout.addView(bottomBar);
         setContentView(rootLayout);
@@ -332,11 +331,11 @@ public class MainActivity extends Activity {
         neonGlowDrawables.clear();
         actionCardCounter = 0;
         Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")");
+        Button tb = rootLayout != null ? rootLayout.findViewWithTag("TOP_TRASH_BTN") : null; if (tb != null) tb.setText("🗑️ " + trash.length());
         contentContainer.removeAllViews();
         if (activeTab == 0) renderProfilesTab();
-        else if (activeTab == 1) renderGlobalSettingsTab();
-        else if (activeTab == 2) renderDevStealthTab();
-        else renderSuperKitTab();
+        else if (activeTab == 1) renderFreeIpVpnTab();
+        else renderUnifiedProHubTab();
     }
 
     // 📊 MODERN GOLOGIN-STYLE TOP SUMMARY DASHBOARD (Total / Running / LIVE / DEAD / Token!)
@@ -456,7 +455,7 @@ public class MainActivity extends Activity {
 
     private void renderProfilesTab() {
         contentContainer.addView(buildDashboardSummaryStrip());
-        if (DevConfigStore.isHudVisible(this)) contentContainer.addView(buildBarakahHud());
+        // Barakah Motivation HUD cleanly moved into Pro Hub so Home stays 100% uncluttered!
 
         if (DevConfigStore.isSafeMode(this)) {
             LinearLayout sm = new LinearLayout(this); sm.setBackground(btn3DBox("#78350F", "#451A03", "#F59E0B", 11)); sm.setPadding(dp(11), dp(8), dp(11), dp(8));
@@ -558,7 +557,8 @@ public class MainActivity extends Activity {
             LinearLayout topRow = new LinearLayout(this); topRow.setOrientation(LinearLayout.HORIZONTAL); topRow.setGravity(Gravity.CENTER_VERTICAL);
             if (selectMode) {
                 CheckBox cb = new CheckBox(this); cb.setChecked(isSel);
-                cb.setOnCheckedChangeListener((b, ch) -> { if (ch) selectedIds.add(pid); else selectedIds.remove(pid); Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")"); });
+                cb.setOnCheckedChangeListener((b, ch) -> { if (ch) selectedIds.add(pid); else selectedIds.remove(pid); Button bb = bulkBar.findViewWithTag("BULK_BTN"); if (bb != null) bb.setText("⚡ ৩০+ বাল্ক হাব (" + selectedIds.size() + ")");
+        Button tb = rootLayout != null ? rootLayout.findViewWithTag("TOP_TRASH_BTN") : null; if (tb != null) tb.setText("🗑️ " + trash.length()); });
                 topRow.addView(cb);
             } else {
                 TextView ic = new TextView(this); ic.setText(isBanned ? "🚫" : (isRunning ? "🟢" : (p.optBoolean("pinned", false) ? "📌" : "⚡")));
@@ -612,14 +612,14 @@ public class MainActivity extends Activity {
             bMenu.setOnClickListener(v -> { feedback(v); showProfileMenu(idx); });
             topRow.addView(bPlay); topRow.addView(bMenu); card.addView(topRow);
 
-            if (!compact) {
-                LinearLayout chips = new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL); chips.setPadding(0, dp(10), 0, 0);
-                String cBg = isBanned ? "#7F1D1D" : "#0F172A";
-                chips.addView(chip3D(u.isEmpty() ? "@No-User" : ("@" + u), isBanned ? "#FECACA" : "#00E5FF", cBg, v -> copyClip("Username", u)));
-                chips.addView(chip3D(tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 8 ? tok.substring(0, 8) + ".." : tok)), isBanned ? "#FECACA" : "#FFD600", cBg, v -> copyClip("auth_token", tok.isEmpty() ? "" : ("auth_token=" + tok + ";"))));
-                chips.addView(chip3D("📋 ভল্ট", isBanned ? "#FFFFFF" : "#00FF9D", cBg, v -> showVault(idx)));
-                chips.addView(chip3D("💻 JSON", isBanned ? "#FFFFFF" : "#C084FC", cBg, v -> openRawJsonEditor(idx)));
-                card.addView(chips);
+            if (!compact && (!px.isEmpty() || !tok.isEmpty())) {
+                String pxMeta = p.optString("proxy_meta", "");
+                TextView tvSub = new TextView(this);
+                tvSub.setText((tok.isEmpty() ? "🔑 No Token" : "🔑 Auth Ready") + (px.isEmpty() ? "  •  📡 Direct IP" : ("  •  🌐 " + (pxMeta.isEmpty() ? px : pxMeta))));
+                tvSub.setTextColor(Color.parseColor(isBanned ? "#FECACA" : "#94A3B8"));
+                tvSub.setTextSize(10.2f * fs); tvSub.setTypeface(UiTheme3D.FONT_BODY); tvSub.setSingleLine(true); tvSub.setPadding(dp(2), dp(6), 0, 0);
+                tvSub.setOnClickListener(v -> { feedback(v); showVault(idx); });
+                card.addView(tvSub);
             }
 
             card.setOnLongClickListener(v -> { selectMode = true; selectedIds.add(pid); buildRootShell(); renderActiveTab(); return true; });
@@ -643,6 +643,152 @@ public class MainActivity extends Activity {
     }
 
     // ⚙️ TAB 1: GLOBAL ALL-PROFILE AUTO-APPLY SETTINGS & VPN/SIM IP HUB (Zero Broken Free Proxies!)
+
+    // 🌐 TAB 1: AUTO FREE IP / PROXY SCRAPER + FRAUD-SCORE FILTER + TOR + VPNGATE + SIM ROTATOR
+    private void renderFreeIpVpnTab() {
+        JSONArray savedPx = ProfileStore.loadProxies(this);
+        TextView h = new TextView(this);
+        h.setText("🌐 Free IP, Proxy Scraper, Tor & VPN ইঞ্জিন (লাইভ পুল: " + savedPx.length() + "টি)");
+        h.setTextColor(Color.parseColor("#38BDF8")); h.setTextSize(13f); h.setTypeface(UiTheme3D.FONT_TITLE);
+        h.setPadding(dp(2), 0, dp(2), dp(10));
+        contentContainer.addView(h);
+
+        contentContainer.addView(actionCard("⚡ অটো স্ক্র্যাপ + লো-ফ্রড ক্লিন IP ফিল্টার (১০+ সোর্স)", "১৬ থ্রেডে ফাস্ট স্ক্যান করে শুধু সচল ও কম ফ্রড-স্কোর IP ফিল্টার করবে", "#10B981", v -> runFreeProxyScraper(true)));
+        contentContainer.addView(actionCard("🌍 সব সচল ফ্রি প্রক্সি স্ক্র্যাপ (All Live Fast)", "ফ্রড-স্কোর বাদে সব ফাস্ট সচল HTTP/SOCKS5 প্রক্সি সংগ্রহ করো", "#38BDF8", v -> runFreeProxyScraper(false)));
+        contentContainer.addView(actionCard("🎯 ফিল্টার করা ক্লিন IP সব প্রোফাইলে অটো বসাও (" + savedPx.length() + "টি)", "সংগ্রহ করা ক্লিন প্রক্সিগুলো ১ ক্লিকে সব প্রোফাইলে অ্যাসাইন করো", "#F59E0B", v -> {
+            if (savedPx.length() == 0) { Toast.makeText(this, "আগে ওপরে ট্যাপ করে ফ্রি প্রক্সি স্ক্র্যাপ করো!", Toast.LENGTH_LONG).show(); return; }
+            int c = FreeIpProxyEngine.autoAssignCleanProxiesToProfiles(this, false);
+            reloadProfilesAndRefresh();
+            Toast.makeText(this, "✅ " + c + "টি প্রোফাইলে ক্লিন ফ্রি IP সেট হয়েছে!", Toast.LENGTH_LONG).show();
+        }));
+        contentContainer.addView(actionCard("🧅 ইন-বিল্ট Tor SOCKS5 রাউটিং (127.0.0.1:9050)", "Orbot/Tor চালু থাকলে ১ ক্লিকে সব প্রোফাইলে আনলিমিটেড ফ্রি Onion IP বসাও", "#8B5CF6", v -> {
+            int c = FreeIpProxyEngine.applyTorToAllProfiles(this);
+            reloadProfilesAndRefresh();
+            Toast.makeText(this, "🧅 " + c + "টি প্রোফাইলে Tor SOCKS5 সেট হয়েছে (Orbot অন রাখো!)", Toast.LENGTH_LONG).show();
+        }));
+        contentContainer.addView(actionCard("🛡️ লাইভ ফ্রি VPNGate সার্ভার লিস্ট (University Mirrors)", "জাপান, ইউএস, কোরিয়া, সিঙ্গাপুরের ফ্রি VPNGate হোস্ট ও IP ফেচ করো", "#EC4899", v -> {
+            Toast.makeText(this, "🛡️ VPNGate লাইভ সার্ভার ফেচ হচ্ছে...", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                final String rep = FreeIpProxyEngine.fetchLiveVpnGateReport();
+                handler.post(() -> new AlertDialog.Builder(this).setTitle("🛡️ লাইভ ফ্রি VPNGate সার্ভার").setMessage(rep)
+                    .setPositiveButton("📋 কপি লিস্ট", (d, w) -> copyClip("VPNGate", rep))
+                    .setNeutralButton("⚙️ VPN সেটিংস", (d, w) -> { try { startActivity(new Intent(Settings.ACTION_VPN_SETTINGS)); } catch (Exception ignored) {} })
+                    .setNegativeButton("বন্ধ", null).show());
+            }).start();
+        }));
+        contentContainer.addView(actionCard("✈️ SIM Airplane Mode IP Rotator (১০০% রিয়েল মোবাইল IP)", "ফ্রেশ Grameenphone/Robi মোবাইল IP নিতে ফ্লাইট মোড ON/OFF দাও", "#06B6D4", v -> { try { startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)); } catch (Exception ignored) {} }));
+        contentContainer.addView(actionCard("📡 বর্তমান IP ও ফ্রড-রিস্ক চেক করো", "তোর ফোনের বর্তমান IP, ISP, লোকেশন ও আগের IP বদলালো কি না চেক", "#10B981", v -> runIpCheck("")));
+        contentContainer.addView(actionCard("🧹 সব প্রোফাইল Direct VPN/SIM মোডে রিসেট করো", "সব প্রোফাইলের প্রক্সি মুছে ডাইরেক্ট কানেকশন চালু করো", "#64748B", v -> {
+            int c = GlobalBulkApplyEngine.clearAllProxiesDirectVpn(this);
+            reloadProfilesAndRefresh();
+            Toast.makeText(this, "✅ " + c + "টি প্রোফাইল Direct মোডে সেট হয়েছে!", Toast.LENGTH_SHORT).show();
+        }));
+    }
+
+    private void runFreeProxyScraper(final boolean onlyLowFraud) {
+        Toast.makeText(this, "⚡ ১০+ সোর্স থেকে ফ্রি IP স্ক্র্যাপ ও ফ্রড-স্কোর চেক চলছে (১০–১৫ সেকেন্ড)...", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            final List<FreeIpProxyEngine.ProxyCheckResult> list = FreeIpProxyEngine.scrapeAndFilterCleanProxies(this, 64, 3800, onlyLowFraud);
+            handler.post(() -> {
+                renderActiveTab();
+                if (list.isEmpty()) {
+                    new AlertDialog.Builder(this).setTitle("⚠️ কোনো ক্লিন ফ্রি প্রক্সি মেলেনি")
+                        .setMessage("পাবলিক ফ্রি প্রক্সিগুলো এখন স্লো বা হাই-ফ্রড দেখাচ্ছে।\n👉 টিপস: 'All Live Fast' ট্রাই করো অথবা ✈️ SIM Airplane Mode / VPNGate ব্যবহার করো!")
+                        .setPositiveButton("ঠিক আছে", null).show();
+                    return;
+                }
+                StringBuilder sb = new StringBuilder("✅ মোট " + list.size() + "টি সচল ফ্রি IP পাওয়া গেছে (ফ্রড-স্কোর অনুযায়ী সাজানো):\n\n");
+                for (int i = 0; i < Math.min(list.size(), 15); i++) {
+                    FreeIpProxyEngine.ProxyCheckResult r = list.get(i);
+                    String icon = r.fraudScore <= 30 ? "🟢" : (r.fraudScore <= 60 ? "🟡" : "🔴");
+                    sb.append(i + 1).append(". ").append(icon).append(" ").append(r.proxy)
+                      .append("\n   🌍 ").append(r.country).append(" • Score: ").append(r.fraudScore)
+                      .append("/100 • ").append(r.latencyMs).append("ms (").append(r.tier).append(")\n");
+                }
+                new AlertDialog.Builder(this).setTitle("⚡ স্ক্র্যাপ ও ফ্রড-ফিল্টার রিপোর্ট").setMessage(sb.toString())
+                    .setPositiveButton("🎯 সব প্রোফাইলে বসাও", (d, w) -> {
+                        int c = FreeIpProxyEngine.autoAssignCleanProxiesToProfiles(this, false);
+                        reloadProfilesAndRefresh();
+                        Toast.makeText(this, "✅ " + c + "টি প্রোফাইলে ক্লিন IP বসেছে!", Toast.LENGTH_LONG).show();
+                    })
+                    .setNegativeButton("বন্ধ", null).show();
+            });
+        }).start();
+    }
+
+    // 🧰 TAB 2: SINGLE ORGANIZED PRO HUB ("চিপার বাটন" — ALL OPTIONAL & DEEP TOOLS IN ONE CLEAN PLACE!)
+    private void renderUnifiedProHubTab() {
+        contentContainer.addView(buildBarakahHud());
+
+        TextView hSec1 = new TextView(this);
+        hSec1.setText("⚙️ গ্লোবাল প্রোফাইল ও বাল্ক কন্ট্রোল");
+        hSec1.setTextColor(Color.parseColor("#38BDF8")); hSec1.setTextSize(12.5f); hSec1.setTypeface(UiTheme3D.FONT_TITLE);
+        hSec1.setPadding(dp(2), dp(4), dp(2), dp(7));
+        contentContainer.addView(hSec1);
+
+        contentContainer.addView(gridRow(
+            gridCard("⚙️", "অল-প্রোফাইল", "জুম/URL/স্টিলথ/100M UA", "#38BDF8", "#12263A", v -> showGlobalSettingsModal()),
+            gridCard("📥", "স্মার্ট ইমপোর্ট", "user.pass.token অটো-চেক", "#10B981", "#0F2922", v -> showBulkImport())
+        ));
+        contentContainer.addView(gridRow(
+            gridCard("🔍", "লাইভ/CSV চেক", "প্রি-লগইন চেক ও এক্সপোর্ট", "#F59E0B", "#2B1E0F", v -> showCheckAndExportMenu()),
+            gridCard("🗑️", "ডিপ ট্র্যাশ (" + trash.length() + ")", "রিস্টোর ও এক্সপোর্ট হাব", "#EF4444", "#2D121D", v -> MainBulkAndTrashHelper.showDeepTrashHub(this))
+        ));
+
+        TextView hSec2 = new TextView(this);
+        hSec2.setText("🛠️ ডেভেলপার, AI ও স্টিলথ স্টুডিও");
+        hSec2.setTextColor(Color.parseColor("#A855F7")); hSec2.setTextSize(12.5f); hSec2.setTypeface(UiTheme3D.FONT_TITLE);
+        hSec2.setPadding(dp(2), dp(8), dp(2), dp(7));
+        contentContainer.addView(hSec2);
+        renderDevStealthTab();
+
+        TextView hSec3 = new TextView(this);
+        hSec3.setText("🧰 সুপারকিট ইউটিলিটি ও আপলোডার");
+        hSec3.setTextColor(Color.parseColor("#10B981")); hSec3.setTextSize(12.5f); hSec3.setTypeface(UiTheme3D.FONT_TITLE);
+        hSec3.setPadding(dp(2), dp(8), dp(2), dp(7));
+        contentContainer.addView(hSec3);
+        renderSuperKitTab();
+    }
+
+    private void showGlobalSettingsModal() {
+        String[] opts = {
+            "🔎 সব প্রোফাইলের ডিফল্ট জুম (" + DevConfigStore.getDefaultZoomPct(this) + "%)",
+            "🔗 সব প্রোফাইলের স্টার্ট URL বদলাও",
+            "🛡️ গ্লোবাল স্টিলথ মোড (X-Safe / Full Mask)",
+            "🎭 সব প্রোফাইলে 100M+ ফ্রেশ Chrome 134–139 UA বসাও",
+            "🔄 সর্বোচ্চ খোলা স্লট লিমিট (" + ActiveSessionRegistry.getMaxOpenLimit(this) + "টি)",
+            "📱 সব প্রোফাইল মোবাইল UA / 🖥️ ডেস্কটপ UA"
+        };
+        new AlertDialog.Builder(this).setTitle("⚙️ গ্লোবাল অল-প্রোফাইল অটো-সেটিংস").setItems(opts, (d, w) -> {
+            if (w == 0) {
+                final EditText et = mkEdit("জুম % (ডিফল্ট 85)", String.valueOf(DevConfigStore.getDefaultZoomPct(this))); et.setInputType(InputType.TYPE_CLASS_NUMBER);
+                new AlertDialog.Builder(this).setTitle("🔎 গ্লোবাল জুম").setView(et).setPositiveButton("অ্যাপ্লাই ✅", (d2, w2) -> {
+                    try { int c = GlobalBulkApplyEngine.applyZoomToAll(this, Integer.parseInt(et.getText().toString().trim())); reloadProfilesAndRefresh(); Toast.makeText(this, "✅ " + c + "টি প্রোফাইল আপডেট!", Toast.LENGTH_SHORT).show(); } catch (Exception ignored) {}
+                }).setNegativeButton("বাতিল", null).show();
+            } else if (w == 1) {
+                final EditText et = mkEdit("https://x.com/home", DevConfigStore.getDefaultStartUrl(this));
+                new AlertDialog.Builder(this).setTitle("🔗 গ্লোবাল স্টার্ট URL").setView(et).setPositiveButton("অ্যাপ্লাই ✅", (d2, w2) -> {
+                    int c = GlobalBulkApplyEngine.applyStartUrlToAll(this, et.getText().toString().trim()); reloadProfilesAndRefresh(); Toast.makeText(this, "✅ " + c + "টি প্রোফাইল আপডেট!", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("বাতিল", null).show();
+            } else if (w == 2) {
+                new AlertDialog.Builder(this).setTitle("🛡️ গ্লোবাল স্টিলথ").setItems(new String[]{"🎭 Full 12-Vector Mask", "🟢 X-Safe Native Mode"}, (d2, w2) -> {
+                    int c = GlobalBulkApplyEngine.applyStealthModeToAll(this, w2 == 0); rebuildShellAndRefresh(); Toast.makeText(this, "✅ " + c + "টি আপডেট!", Toast.LENGTH_SHORT).show();
+                }).show();
+            } else if (w == 3) {
+                int c = GlobalBulkApplyEngine.rotateRealFingerprintsForAll(this); reloadProfilesAndRefresh(); Toast.makeText(this, "🎭 " + c + "টি প্রোফাইলে ফ্রেশ Chrome 134–139 UA সেট ✅", Toast.LENGTH_LONG).show();
+            } else if (w == 4) {
+                final EditText et = mkEdit("১ থেকে ১০টি", String.valueOf(ActiveSessionRegistry.getMaxOpenLimit(this))); et.setInputType(InputType.TYPE_CLASS_NUMBER);
+                new AlertDialog.Builder(this).setTitle("🔄 ম্যাক্স স্লট লিমিট").setView(et).setPositiveButton("সেভ ✅", (d2, w2) -> {
+                    try { ActiveSessionRegistry.setMaxOpenLimit(this, Integer.parseInt(et.getText().toString().trim())); renderActiveTab(); } catch (Exception ignored) {}
+                }).setNegativeButton("বাতিল", null).show();
+            } else {
+                new AlertDialog.Builder(this).setTitle("📱/🖥️ UA মোড").setItems(new String[]{"📱 সব প্রোফাইল মোবাইল UA", "🖥️ সব প্রোফাইল ডেস্কটপ UA"}, (d2, w2) -> {
+                    int c = GlobalBulkApplyEngine.applyDesktopModeToAll(this, w2 == 1); reloadProfilesAndRefresh(); Toast.makeText(this, "✅ " + c + "টি আপডেট!", Toast.LENGTH_SHORT).show();
+                }).show();
+            }
+        }).setNegativeButton("বন্ধ", null).show();
+    }
+
     private void renderGlobalSettingsTab() {
         TextView h1 = new TextView(this);
         h1.setText("⚡ গ্লোবাল অল-প্রোফাইল অটো-সেটিংস (১ ক্লিকে সব প্রোফাইলে অ্যাপ্লাই!)");
