@@ -267,19 +267,14 @@ public class ProfileDatabase {
             String u = o.optString("x_user", ""), pw = o.optString("x_pass", ""), tok = o.optString("auth_token", "");
             String hdr = o.optString("cookies_header", "");
             if ("TOKEN".equals(fmt)) {
-                if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";
-");
+                if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
             } else if ("RAW_TOKEN".equals(fmt)) {
-                if (!tok.isEmpty()) sb.append(tok).append("
-");
+                if (!tok.isEmpty()) sb.append(tok).append("\n");
             } else if ("COOKIE_HEADER".equals(fmt)) {
-                if (!hdr.isEmpty()) sb.append(hdr).append("
-");
-                else if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";
-");
+                if (!hdr.isEmpty()) sb.append(hdr).append("\n");
+                else if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
             } else {
-                if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("
-");
+                if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("\n");
             }
         }
         return sb.toString().trim();
@@ -289,16 +284,14 @@ public class ProfileDatabase {
         File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser_4.0_Exports");
         if (!dir.exists()) dir.mkdirs();
         File out = new File(dir, "Browser40_Profiles_" + System.currentTimeMillis() + ".csv");
-        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,CookiesHeader,Created,LastRun,Device
-");
+        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,CookiesHeader,Created,LastRun,Device\n");
         for (JSONObject o : list) {
             sb.append(esc(o.optString("name"))).append(",").append(esc(o.optString("folder"))).append(",")
               .append(esc(o.optString("x_status"))).append(",").append(esc(o.optString("x_user"))).append(",")
               .append(esc(o.optString("x_pass"))).append(",").append(esc(o.optString("x_email"))).append(",")
               .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("cookies_header"))).append(",")
               .append(esc(o.optString("created_at"))).append(",").append(esc(o.optString("last_opened"))).append(",")
-              .append(esc(o.optString("device_name"))).append("
-");
+              .append(esc(o.optString("device_name"))).append("\n");
         }
         FileOutputStream fos = new FileOutputStream(out);
         fos.write(sb.toString().getBytes("UTF-8"));
@@ -306,6 +299,5 @@ public class ProfileDatabase {
         return out;
     }
 
-    private static String esc(String s) { return s == null ? """" : """ + s.replace(""", """").replace("
-", " ") + """; }
+    private static String esc(String s) { return s == null ? "\"\"" : "\"" + s.replace("\"", "\"\"").replace("\n", " ") + "\""; }
 }
