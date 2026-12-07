@@ -17,7 +17,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
 import java.util.LinkedHashMap;
-import java.util.Map;
 
 public class CookieEditorDialog {
 
@@ -47,7 +46,7 @@ public class CookieEditorDialog {
 
         final LinkedHashMap<String, String> cookieMap = new LinkedHashMap<>();
         if (!hdr.isEmpty()) {
-            for (String part : hdr.split("[;\n]+")) {
+            for (String part : hdr.split("[;\\n]+")) {
                 int eq = part.indexOf('=');
                 if (eq > 0) {
                     String k = part.substring(0, eq).trim(), v = part.substring(eq + 1).trim();
@@ -70,7 +69,6 @@ public class CookieEditorDialog {
         head.setPadding(0, 0, 0, dp(ctx, 8));
         lay.addView(head);
 
-        // Multi-Select Checkboxes
         LinearLayout selBox = new LinearLayout(ctx); selBox.setOrientation(LinearLayout.VERTICAL);
         selBox.setBackgroundResource(R.drawable.bg_card_cyan); selBox.setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8));
         LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -96,7 +94,7 @@ public class CookieEditorDialog {
         selBox.addView(chkRow1); selBox.addView(chkRow2);
 
         final EditText eSmart = mkInput(ctx, "⚡ কুইক পেস্ট (user:pass:token / Full Cookie Header / JSON)", "");
-        final EditText eU = mkInput(ctx, "👤 Username", curUser);
+        final EditText eU = mkInput(ctx, "👤 Username (খালি রাখলে token থেকে অটো বের হবে)", curUser);
         final EditText eP = mkInput(ctx, "🔑 Password", curPass);
         final EditText eEm = mkInput(ctx, "📧 Email", curEmail);
         final EditText eT = mkInput(ctx, "🎟 auth_token", curTok);
@@ -135,7 +133,6 @@ public class CookieEditorDialog {
         selBox.addView(bCopySel);
         lay.addView(selBox);
 
-        // Quick 1-Tap Copy + Instant Live Status Check Row
         LinearLayout qRow = new LinearLayout(ctx); qRow.setOrientation(LinearLayout.HORIZONTAL); qRow.setPadding(0, 0, 0, dp(ctx, 8));
         qRow.addView(miniBtn(ctx, "📋 User", v -> copyClip(ctx, "Username", eU.getText().toString().trim())));
         qRow.addView(miniBtn(ctx, "📋 Pass", v -> copyClip(ctx, "Password", eP.getText().toString().trim())));
@@ -144,7 +141,7 @@ public class CookieEditorDialog {
             final String uCheck = eU.getText().toString().trim();
             final String tCheck = eT.getText().toString().trim();
             HapticEngine.play(ctx, HapticEngine.PATTERN_TAP);
-            Toast.makeText(ctx, "🔍 লাইভ স্ট্যাটাস চেক হচ্ছে...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "🔍 Token থেকে @username ও লাইভ স্ট্যাটাস চেক হচ্ছে...", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
                 AccountCheckerEngine.Result res = AccountCheckerEngine.checkSingleTokenSafe(tCheck, uCheck);
                 try {
@@ -152,17 +149,22 @@ public class CookieEditorDialog {
                     if (!res.username.isEmpty()) {
                         upd.put("x_user", res.username);
                         profile.put("x_user", res.username);
+                        if (profile.optString("name", "").startsWith("X-PRO")) {
+                            upd.put("name", "@" + res.username);
+                            profile.put("name", "@" + res.username);
+                        }
                     }
                     profile.put("x_status", res.status);
                     ProfileDatabase.updateProfileFields(ctx, pid, upd);
                 } catch (Exception ignored) {}
                 new Handler(Looper.getMainLooper()).post(() -> {
+                    if (!res.username.isEmpty()) eU.setText(res.username);
                     if ("LIVE".equals(res.status)) {
                         HapticEngine.play(ctx, HapticEngine.PATTERN_EDIT_SAVE);
                         Toast.makeText(ctx, "✅ LIVE! @" + res.username + " একদম ফ্রেশ!", Toast.LENGTH_LONG).show();
                     } else if ("SUSPENDED".equals(res.status)) {
                         HapticEngine.play(ctx, HapticEngine.PATTERN_SUSPENDED);
-                        Toast.makeText(ctx, "🚫 SUSPENDED / DEAD!", Toast.LENGTH_LONG).show();
+                        Toast.makeText(ctx, "🚫 SUSPENDED / DEAD!" + (res.username.isEmpty() ? "" : (" (@" + res.username + ")")), Toast.LENGTH_LONG).show();
                     } else {
                         Toast.makeText(ctx, "⚠️ চেক সম্পন্ন: " + res.status, Toast.LENGTH_SHORT).show();
                     }
@@ -181,7 +183,7 @@ public class CookieEditorDialog {
 
         LinearLayout actRow = new LinearLayout(ctx); actRow.setOrientation(LinearLayout.HORIZONTAL);
         Button bSave = new Button(ctx);
-        bSave.setText(inBrowserLive ? "💾 সেভ ও X রিলোড! 🚀" : "💾 সেভ করো ✓");
+        bSave.setText(inBrowserLive ? "💾 সেভ ও X রিলোড! 🚀" : "💾 সেভ ও অটো-চেক ✓");
         bSave.setTextColor(Color.parseColor("#060B16")); bSave.setAllCaps(false); bSave.setTextSize(12f); bSave.setTypeface(null, Typeface.BOLD);
         bSave.setBackgroundResource(R.drawable.bg_btn_primary);
         bSave.setLayoutParams(new LinearLayout.LayoutParams(0, dp(ctx, 40), 1f));
@@ -206,7 +208,6 @@ public class CookieEditorDialog {
                     profile.put("cookies_header", rawC.trim());
                 }
                 profile.put("note", eNt.getText().toString().trim());
-                // Reset old SUSPENDED lock when user saves updated credentials/cookies!
                 if ("SUSPENDED".equals(profile.optString("x_status"))) {
                     profile.put("x_status", "NEW");
                 }
@@ -214,7 +215,36 @@ public class CookieEditorDialog {
                 ProfileDatabase.updateProfileFields(ctx, pid, profile);
                 HapticEngine.play(ctx, HapticEngine.PATTERN_EDIT_SAVE);
                 dlg.dismiss();
-                if (onSavedAndReload != null) onSavedAndReload.run();
+
+                // Automatically resolve @username + LIVE/DEAD status from auth_token immediately!
+                final String tokNow = profile.optString("auth_token", "").trim();
+                final String usrNow = profile.optString("x_user", "").trim();
+                if (!tokNow.isEmpty() || !usrNow.isEmpty()) {
+                    new Thread(() -> {
+                        AccountCheckerEngine.Result res = AccountCheckerEngine.checkSingleTokenSafe(tokNow, usrNow);
+                        try {
+                            JSONObject upd = new JSONObject().put("x_status", res.status);
+                            if (!res.username.isEmpty()) {
+                                upd.put("x_user", res.username);
+                                profile.put("x_user", res.username);
+                                if (profile.optString("name", "").startsWith("X-PRO")) {
+                                    upd.put("name", "@" + res.username);
+                                    profile.put("name", "@" + res.username);
+                                }
+                            }
+                            profile.put("x_status", res.status);
+                            ProfileDatabase.updateProfileFields(ctx, pid, upd);
+                        } catch (Exception ignored) {}
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            if (onSavedAndReload != null) onSavedAndReload.run();
+                            if (!res.username.isEmpty()) {
+                                Toast.makeText(ctx, "✅ @" + res.username + " (" + res.status + ") ডিটেক্ট হয়েছে ✓", Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }).start();
+                } else if (onSavedAndReload != null) {
+                    onSavedAndReload.run();
+                }
             } catch (Exception ignored) {}
         });
 

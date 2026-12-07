@@ -3,9 +3,11 @@ package com.rafi.browser40;
 import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -26,7 +28,6 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
@@ -63,18 +64,6 @@ public class BrowserActivity extends AppCompatActivity {
 
     public static final String ACTION_STOP_SLOT = "com.rafi.browser40.ACTION_STOP_SLOT";
 
-    private final android.content.BroadcastReceiver stopReceiver = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            if (intent == null) return;
-            String tPid = intent.getStringExtra("pid");
-            int tSlot = intent.getIntExtra("slot", -1);
-            if ((tPid != null && tPid.equals(activeLoadedPid)) || (tSlot > 0 && tSlot == getSlotNumber()) || intent.getBooleanExtra("stop_all", false)) {
-                saveSessionSnapshot();
-                if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish();
-            }
-        }
-    };
-
     private FrameLayout rootFrame, primarySlot, secondarySlot;
     private LinearLayout browserTopBar, brTabStrip, dualDividerBar;
     private TextView tvDualSecondName;
@@ -101,6 +90,19 @@ public class BrowserActivity extends AppCompatActivity {
     private static final int REQ_UPLOAD = 901, REQ_DL_PERM = 902, REQ_MEDIA_PERM = 903;
     private long lastBackMs = 0L;
     private final Map<String, String> jsCache = new HashMap<>();
+
+    private final BroadcastReceiver stopReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String tPid = intent.getStringExtra("pid");
+            int tSlot = intent.getIntExtra("slot", -1);
+            if ((tPid != null && tPid.equals(activeLoadedPid)) || (tSlot > 0 && tSlot == getSlotNumber()) || intent.getBooleanExtra("stop_all", false)) {
+                saveSessionSnapshot();
+                if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask();
+                else finish();
+            }
+        }
+    };
 
     protected int getSlotNumber() { return 0; }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -142,7 +144,8 @@ public class BrowserActivity extends AppCompatActivity {
         super.onCreate(null);
         RefreshRateHelper.forceMaxRefreshRate(this);
         setContentView(R.layout.activity_browser);
-        android.content.IntentFilter flt = new android.content.IntentFilter(ACTION_STOP_SLOT);
+
+        IntentFilter flt = new IntentFilter(ACTION_STOP_SLOT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stopReceiver, flt, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(stopReceiver, flt);
 
@@ -278,14 +281,12 @@ public class BrowserActivity extends AppCompatActivity {
 
     private void loadFromIntent(Intent intent) {
         sessionRestored = false;
-        String prevPid = activeLoadedPid;
         try {
             String raw = intent.getStringExtra("profile_json");
             profile = (raw != null && !raw.isEmpty()) ? new JSONObject(raw) : ProfileDatabase.createNewProfile(this, 1, "X Main");
         } catch (Exception e) { profile = ProfileDatabase.createNewProfile(this, 1, "X Main"); }
 
         final String pid = profile.optString("id", "def");
-        final boolean fastReuse = pid.equals(prevPid) && !prevPid.isEmpty();
         activeLoadedPid = pid;
         setTaskDescription(new ActivityManager.TaskDescription("Browser 4.0 [#" + getSlotNumber() + "] " + profile.optString("name", "X-PRO")));
 
@@ -296,7 +297,7 @@ public class BrowserActivity extends AppCompatActivity {
         final String fallbackHdr = profile.optString("cookies_header", "");
         final String startUrl = profile.optString("start_url", ConfigStore.getDefaultStartUrl(this));
 
-        CookieVault.restoreAsync(this, pid, fallbackHdr, fastReuse, () -> runOnUiThread(() -> {
+        CookieVault.restoreAsync(this, pid, fallbackHdr, false, () -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || !pid.equals(activeLoadedPid)) return;
             sessionRestored = true;
             JSONArray savedTabs = profile.optJSONArray("saved_tabs");
@@ -356,9 +357,8 @@ public class BrowserActivity extends AppCompatActivity {
         wv.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
-                if (u.startsWith("intent://") || u.startsWith("twitter://") || u.startsWith("fb://")) return true;
+                if (u.startsWith("intent://") || u.startsWith("twitter://") || u.startsWith("fb://") || u.contains("play.google.com/store")) return true;
                 if (r.isForMainFrame() && !u.contains("x.com") && !u.contains("twitter.com") && !u.contains("google.com") && !u.contains("twimg.com")) {
-                    // External link opens in a NEW TAB so main X post never refreshes or loses scroll!
                     createNewTab("Link", u, true);
                     return true;
                 }
@@ -380,6 +380,10 @@ public class BrowserActivity extends AppCompatActivity {
                     progressBar.setProgress(25);
                 }
                 v.evaluateJavascript(StealthJsBuilder.buildStealth(getApplicationContext(), prof), null);
+                String sn = loadAsset("x_sniffer_v4.js");
+                if (!sn.isEmpty()) v.evaluateJavascript(sn, null);
+                String au = loadAsset("x_automator_v4.js");
+                if (!au.isEmpty()) v.evaluateJavascript(au, null);
             }
             @Override public void onPageFinished(WebView v, String url) {
                 if (isPrimary && tabs.indexOf(v) == activeTabIdx) {
@@ -412,7 +416,6 @@ public class BrowserActivity extends AppCompatActivity {
                 }
             }
             @Override public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                // Target=_blank links open cleanly in a NEW TAB without refreshing the main post!
                 createNewTab("New Tab", "about:blank", false);
                 WebView newWv = curWeb();
                 if (newWv != null && resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
@@ -457,7 +460,6 @@ public class BrowserActivity extends AppCompatActivity {
         tabs.add(wv);
         tabTitles.add(title);
         tabUrls.add(url != null ? url : "https://x.com/home");
-        // Keep all open tabs attached in primarySlot and toggle visibility for 0ms lag-free tab switching!
         primarySlot.addView(wv);
         switchTab(tabs.size() - 1);
         if (loadNow && url != null && !url.isEmpty() && !"about:blank".equals(url)) wv.loadUrl(url);
@@ -529,7 +531,6 @@ public class BrowserActivity extends AppCompatActivity {
         }
     }
 
-    // 10 IMPORTANT SITES — STRICTLY INSIDE PROFILE BROWSER & FLOATING ORB!
     private void showTop10ColorfulSitesModal(final boolean loadInView2) {
         JSONArray sites = ProfileDatabase.loadTop10Sites(this);
         ScrollView sv = new ScrollView(this);
@@ -586,7 +587,6 @@ public class BrowserActivity extends AppCompatActivity {
         return R.drawable.bg_card_cyan;
     }
 
-    // DEEP DISK FACE CAPTCHA NUCLEAR WIPE + RESET OLD BANNED STATE
     private void deleteRecursive(File f) {
         if (f == null || !f.exists()) return;
         if (f.isDirectory()) {
@@ -650,7 +650,6 @@ public class BrowserActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    // FLOATING ORB CONTROLLER PANEL
     private void showMillionDollarOrbPanel() {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Color.parseColor("#060A14"));
@@ -665,7 +664,6 @@ public class BrowserActivity extends AppCompatActivity {
         head.setPadding(0, 0, 0, dp(9));
         lay.addView(head);
 
-        // TOP HIGHLIGHTED HERO CARD: X VIDEO CARD POST!
         LinearLayout heroCard = makeOrbCard("🎬 X Video Card Post (Highlighted)", "card:// XRay + Spintax + Auto Post + Auto Pin (+30 pts)", R.drawable.bg_card_highlight, v -> {
             dlg.dismiss();
             evalCur(loadAsset("x_card_v4.js") + ";if(window.__b40Card)window.__b40Card.open();");
@@ -674,10 +672,9 @@ public class BrowserActivity extends AppCompatActivity {
         hlp.setMargins(0, 0, 0, dp(8)); heroCard.setLayoutParams(hlp);
         lay.addView(heroCard);
 
-        // ROW 1: 1-Click All Del + Full-Featured Cookie Editor
         lay.addView(orbRow2(
             makeOrbCard("💣 1-Click All Del", "Deep Face Captcha Wipe + Reset", R.drawable.bg_card_banned, v -> { dlg.dismiss(); nuclearFaceCaptchaWipe(); }),
-            makeOrbCard("🍪 Cookie Editor", "Full Editor + Live Check + Copy", R.drawable.bg_card_gold, v -> {
+            makeOrbCard("🍪 Cookie Editor", "Full Editor + Auto @User + Copy", R.drawable.bg_card_gold, v -> {
                 dlg.dismiss();
                 CookieEditorDialog.show(this, profile, true, () -> {
                     CookieVault.restoreAsync(this, activeLoadedPid, profile.optString("cookies_header", ""), false, () -> runOnUiThread(() -> {
@@ -688,25 +685,21 @@ public class BrowserActivity extends AppCompatActivity {
             })
         ));
 
-        // ROW 2: 10 Colorful Important X Sites + Video/Image Sniffer
         lay.addView(orbRow2(
             makeOrbCard("🌐 ১০টি X সাইট", "Ads / Home / Profile / Scan", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); showTop10ColorfulSitesModal(false); }),
             makeOrbCard("📥 Video & Image", "High/Med/Low New Tab/Copy/DL", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); evalCur("if(window.__b40Sniff)window.__b40Sniff.scanCurrent();"); })
         ));
 
-        // ROW 3: X Storm Auto Runner + Batch #35 Offline Spintax/Hooks/ID
         lay.addView(orbRow2(
             makeOrbCard("⚡ X Storm Runner", "তুফান স্পিড + মিনিমাইজ/ড্র্যাগ", R.drawable.bg_card_purple, v -> { dlg.dismiss(); showAntiBotPicker(); }),
             makeOrbCard("🎲 Spintax & ID (#35)", "অফলাইন Viral Hook + ID", R.drawable.bg_card_pink, v -> { dlg.dismiss(); showOfflineSpintaxModal(); })
         ));
 
-        // ROW 4: Protected Custom Bookmarklets/JS (RUN ONLY — NO DELETE/EDIT!) + Deduplicated History
         lay.addView(orbRow2(
             makeOrbCard("🔖 Custom JS / BM", "সেফ ১-ট্যাপ রান (নো ডিলিট!)", R.drawable.bg_card_blue, v -> { dlg.dismiss(); showProtectedBookmarkletsDialog(); }),
             makeOrbCard("🕒 History (Dedup)", "Chrome/GoLogin অর্গানাইজড লগ", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); showDedupHistoryModal(); })
         ));
 
-        // ROW 5: Dual Multi-View Toggle + SIM Airplane Mode IP + Self-Audit
         lay.addView(orbRow2(
             makeOrbCard(dualViewActive ? "🪟 Multi-View OFF" : "🪟 Multi-View ON", "২ স্ক্রিনে X ভিউ", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); setDualViewVisible(!dualViewActive); }),
             makeOrbCard("✈️ SIM IP & Audit", "Airplane IP + Cromite চেক", R.drawable.bg_card_purple, v -> {
@@ -718,7 +711,6 @@ public class BrowserActivity extends AppCompatActivity {
             })
         ));
 
-        // Light Dimmer + Orb Opacity Sliders Card
         LinearLayout slCard = new LinearLayout(this); slCard.setOrientation(LinearLayout.VERTICAL);
         slCard.setBackgroundResource(R.drawable.bg_card_obsidian); slCard.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -818,29 +810,31 @@ public class BrowserActivity extends AppCompatActivity {
         sv.addView(lay); dlg.show();
     }
 
-    // PROTECTED CUSTOM BOOKMARKLETS INSIDE PROFILE: 1-TAP RUN ONLY! NO DELETE OR EDIT HERE!
     private void showProtectedBookmarkletsDialog() {
         final JSONArray bms = ProfileDatabase.loadBookmarklets(this);
         if (bms.length() == 0) {
             Toast.makeText(this, "কোনো Bookmarklet সেভ নেই — Settings থেকে যোগ করো!", Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] names = new String[bms.length()];
-        for (int i = 0; i < bms.length(); i++) names[i] = "▶ " + bms.optJSONObject(i).optString("name");
-        new AlertDialog.Builder(this)
-            .setTitle("🔖 Custom JS / Bookmarklets (Safe Run Mode)")
-            .setItems(names, (d, w) -> {
-                JSONObject item = bms.optJSONObject(w);
-                if (item == null) return;
-                String c = item.optString("code", "").trim();
-                if (c.startsWith("javascript:")) c = c.substring(11);
-                HapticEngine.play(this, HapticEngine.PATTERN_EDIT_SAVE);
-                if (c.contains("__b40Card")) evalCur(loadAsset("x_card_v4.js") + ";" + c);
-                else evalCur(c);
-                Toast.makeText(this, "⚡ রান হয়েছে: " + item.optString("name"), Toast.LENGTH_SHORT).show();
-            })
-            .setNegativeButton("বন্ধ", null)
-            .show();
+        List<NeonCardDialogHelper.CardOption> cards = new ArrayList<>();
+        for (int i = 0; i < bms.length(); i++) {
+            final JSONObject item = bms.optJSONObject(i);
+            cards.add(new NeonCardDialogHelper.CardOption(
+                "🔖 " + item.optString("name"),
+                "১-ট্যাপে নিরাপদ এক্সিকিউশন (ভেতরে ডিলিট লক করা)",
+                "▶ RUN",
+                "#142B59", "#0A1630", "#00E5FF",
+                () -> {
+                    String c = item.optString("code", "").trim();
+                    if (c.startsWith("javascript:")) c = c.substring(11);
+                    HapticEngine.play(this, HapticEngine.PATTERN_EDIT_SAVE);
+                    if (c.contains("__b40Card")) evalCur(loadAsset("x_card_v4.js") + ";" + c);
+                    else evalCur(c);
+                    Toast.makeText(this, "⚡ রান হয়েছে: " + item.optString("name"), Toast.LENGTH_SHORT).show();
+                }
+            ));
+        }
+        NeonCardDialogHelper.showCardMenu(this, "🔖 Custom JS / Bookmarklets", "Safe Run Mode (প্রোফাইলের ভেতর থেকে ডিলিট বন্ধ)", cards, null, null);
     }
 
     private void showDedupHistoryModal() {
@@ -849,43 +843,42 @@ public class BrowserActivity extends AppCompatActivity {
             Toast.makeText(this, "এখনো কোনো ব্রাউজিং হিস্ট্রি জমা হয়নি!", Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] rows = new String[hist.length()];
+        List<NeonCardDialogHelper.CardOption> cards = new ArrayList<>();
         for (int i = 0; i < hist.length(); i++) {
-            JSONObject h = hist.optJSONObject(i);
-            rows[i] = "🌐 " + h.optString("title") + "\n   🔗 " + h.optString("url") + " • (" + h.optInt("visits", 1) + "x • " + h.optString("time") + ")";
+            final JSONObject h = hist.optJSONObject(i);
+            cards.add(new NeonCardDialogHelper.CardOption(
+                "🌐 " + h.optString("title"),
+                h.optString("url") + " • " + h.optString("time"),
+                h.optInt("visits", 1) + "x",
+                "#0E3554", "#081A2E", "#10B981",
+                () -> createNewTab(h.optString("title", "History"), h.optString("url"), true)
+            ));
         }
-        new AlertDialog.Builder(this)
-            .setTitle("🕒 Deduplicated History (" + hist.length() + " Unique Links)")
-            .setItems(rows, (d, w) -> {
-                JSONObject h = hist.optJSONObject(w);
-                if (h != null) createNewTab(h.optString("title", "History"), h.optString("url"), true);
-            })
-            .setNeutralButton("🗑️ ক্লিয়ার", (d, w) -> {
-                HistoryManager.clearHistory(this);
-                HapticEngine.play(this, HapticEngine.PATTERN_DELETE_WIPE);
-                Toast.makeText(this, "🗑️ হিস্ট্রি ক্লিয়ার হয়েছে!", Toast.LENGTH_SHORT).show();
-            })
-            .setNegativeButton("বন্ধ", null)
-            .show();
+        NeonCardDialogHelper.showCardMenu(this, "🕒 Chrome/GoLogin History (" + hist.length() + ")", "ট্যাপ করলে নতুন ট্যাবে ওপেন হবে", cards, "🗑️ ক্লিয়ার", () -> {
+            HistoryManager.clearHistory(this);
+            Toast.makeText(this, "🗑️ হিস্ট্রি ক্লিয়ার হয়েছে!", Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void showAntiBotPicker() {
-        String[] modes = {
-            "⚡ Storm Mix (Like+Bookmark+Follow+RT)",
-            "❤️ Rapid Like (তুফান স্পিড)",
-            "🔖 Rapid Bookmark (তুফান স্পিড)",
-            "➕ Rapid Follow (ফলোয়ার গ্রোথ)",
-            "🔁 Rapid Repost / Retweet",
-            "💬 Auto Smart Reply (Spintax)",
-            "👀 Auto Feed Scroll & Engagement Boost",
-            "🧹 Unfollow / Unlike ক্লিনার"
+        String[][] items = {
+            {"⚡ Storm Mix (Like+Bookmark+Follow+RT)", "সব অ্যাকশন একসাথে তুফান গতিতে", "STORM", "mix", "#2E1954", "#160C2B", "#A855F7"},
+            {"❤️ Rapid Like (তুফান স্পিড)", "0ms ডিলেতে অটো লাইক", "LIKE", "like", "#471435", "#220A1A", "#EC4899"},
+            {"🔖 Rapid Bookmark (তুফান স্পিড)", "দ্রুত বুকমার্ক বুস্ট", "SAVE", "bookmark", "#0E3554", "#081A2E", "#00E5FF"},
+            {"➕ Rapid Follow (ফলোয়ার গ্রোথ)", "অটো ফলোয়ার গ্রোথ ইঞ্জিন", "GROW", "follow", "#0C3D31", "#071E19", "#10B981"},
+            {"🔁 Rapid Repost / Retweet", "অটো রিট্যুইট বুস্ট", "RT", "retweet", "#422E0B", "#1F1607", "#F59E0B"},
+            {"💬 Auto Smart Reply (Spintax)", "র‍্যান্ডম স্পিনট্যাক্স কমেন্ট", "REPLY", "reply", "#142B59", "#0A1630", "#3B82F6"},
+            {"👀 Auto Feed Scroll & Engagement", "ন্যাচারাল ফিড স্ক্রল বুস্ট", "BOOST", "scroll", "#152138", "#0C1322", "#38BDF8"},
+            {"🧹 Unfollow / Unlike ক্লিনার", "পুরানো ফলো/লাইক ক্লিন", "CLEAN", "unfollow", "#450A0A", "#1F0505", "#EF4444"}
         };
-        final String[] keys = {"mix", "like", "bookmark", "follow", "retweet", "reply", "scroll", "unfollow"};
-        new AlertDialog.Builder(this).setTitle("⚡ X Storm Automation (তুফান গতি)")
-            .setItems(modes, (d, w) -> {
-                String code = loadAsset("x_automator_v4.js") + ";if(window.__b40Auto)window.__b40Auto.open('" + keys[w] + "','" + modes[w].substring(0, Math.min(24, modes[w].length())) + "');";
+        List<NeonCardDialogHelper.CardOption> cards = new ArrayList<>();
+        for (final String[] it : items) {
+            cards.add(new NeonCardDialogHelper.CardOption(it[0], it[1], it[2], it[4], it[5], it[6], () -> {
+                String code = loadAsset("x_automator_v4.js") + ";if(window.__b40Auto)window.__b40Auto.open('" + it[3] + "','" + it[0].substring(0, Math.min(22, it[0].length())) + "');";
                 evalCur(code);
-            }).setNegativeButton("বাতিল", null).show();
+            }));
+        }
+        NeonCardDialogHelper.showCardMenu(this, "⚡ X Storm Automation Studio", "ডিফল্ট 0ms তুফান স্পিড + মিনিমাইজ ও ড্র্যাগ সুবিধা", cards, null, null);
     }
 
     private void evalCur(String js) {
@@ -1014,12 +1007,17 @@ public class BrowserActivity extends AppCompatActivity {
                 String liveCheck = AccountCheckerEngine.checkPublicUserSafe(clean);
                 final String nextSt = "SUSPENDED".equals(liveCheck) ? "SUSPENDED" : "LIVE";
                 try {
+                    JSONObject upd = new JSONObject().put("x_user", clean).put("x_status", nextSt);
                     if (profile != null && pidSnap.equals(profile.optString("id"))) {
                         profile.put("x_user", clean);
                         profile.put("x_status", nextSt);
+                        if (profile.optString("name", "").startsWith("X-PRO")) {
+                            profile.put("name", "@" + clean);
+                            upd.put("name", "@" + clean);
+                        }
                     }
-                    ProfileDatabase.updateProfileFields(getApplicationContext(), pidSnap,
-                        new JSONObject().put("x_user", clean).put("x_status", nextSt));
+                    ProfileDatabase.updateProfileFields(getApplicationContext(), pidSnap, upd);
+                    runOnUiThread(() -> setTaskDescription(new ActivityManager.TaskDescription("Browser 4.0 [#" + getSlotNumber() + "] @" + clean)));
                 } catch (Exception ignored) {}
             }).start();
         }

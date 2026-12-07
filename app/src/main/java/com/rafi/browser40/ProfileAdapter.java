@@ -98,7 +98,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
     public void onBindViewHolder(@NonNull VH h, int position) {
         final JSONObject p = items.get(position);
         final String pid = p.optString("id", "");
-        final String name = p.optString("name", "X-PRO");
+        final String rawName = p.optString("name", "X-PRO");
         final String user = p.optString("x_user", "");
         final String st = p.optString("x_status", "NEW");
         final String dev = p.optString("device_name", "Real Android");
@@ -129,7 +129,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         } else if (isBanned) {
             h.cardRoot.setBackgroundResource(R.drawable.bg_card_banned);
             h.tvName.setTextColor(Color.parseColor("#FFE4E6"));
-            h.tvStatus.setText("✕ BANNED / SUSPENDED" + (user.isEmpty() ? "" : (" • @" + user)));
+            h.tvStatus.setText("✕ BANNED" + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor(Color.parseColor("#FECACA"));
             h.tvMeta.setTextColor(Color.parseColor("#FCA5A5"));
             h.tvToken.setTextColor(Color.parseColor("#FFE4E6"));
@@ -145,7 +145,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.tvTimestamps.setTextColor(Color.parseColor("#94A3B8"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_primary);
         } else if (th.isLight) {
-            h.cardRoot.setBackground(ThemeMorphEngine.make3DCard(th.cardTop, th.cardBot, th.accent1, 16, density));
+            h.cardRoot.setBackground(ThemeMorphEngine.make3DCardOriented(th.cardTop, th.cardBot, th.accent1, th.radiusDp, density, th.orientation));
             h.tvName.setTextColor(th.txtPrimary);
             h.tvStatus.setText(("LIVE".equals(st) ? "● LIVE" : "● READY") + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor("LIVE".equals(st) ? Color.parseColor("#059669") : th.accent1);
@@ -154,7 +154,12 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.tvTimestamps.setTextColor(th.txtSecondary);
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_cyan);
         } else {
-            h.cardRoot.setBackgroundResource(JEWEL_BGS[position % JEWEL_BGS.length]);
+            int shift = (th.presetNumber + position) % (JEWEL_BGS.length + 1);
+            if (shift == JEWEL_BGS.length) {
+                h.cardRoot.setBackground(ThemeMorphEngine.make3DCardOriented(th.cardTop, th.cardBot, th.accent1, th.radiusDp, density, th.orientation));
+            } else {
+                h.cardRoot.setBackgroundResource(JEWEL_BGS[shift]);
+            }
             h.tvName.setTextColor(Color.WHITE);
             h.tvStatus.setText(("LIVE".equals(st) ? "● LIVE" : "● READY") + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor("LIVE".equals(st) ? Color.parseColor("#34D399") : Color.parseColor("#00E5FF"));
@@ -165,9 +170,11 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         }
 
         h.tvName.setTypeface(tf, Typeface.BOLD);
+        h.tvStatus.setTypeface(tf, Typeface.NORMAL);
         h.btnCardVault.setTypeface(tf, Typeface.BOLD);
 
-        h.tvName.setText((p.optBoolean("pinned", false) ? "📌 " : "") + "#" + p.optInt("serial", position + 1) + " • " + name);
+        String displayTitle = (!user.isEmpty() && rawName.equalsIgnoreCase("@" + user)) ? ("X-PRO " + p.optInt("serial", position + 1)) : rawName;
+        h.tvName.setText((p.optBoolean("pinned", false) ? "📌 " : "") + "#" + p.optInt("serial", position + 1) + " • " + displayTitle);
         h.tvMeta.setText(dev + " • Chrome " + chr + " • " + p.optString("folder", "X Main"));
         String shortTok = tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 14 ? tok.substring(0, 14) + "..." : tok));
         h.tvToken.setText(shortTok);

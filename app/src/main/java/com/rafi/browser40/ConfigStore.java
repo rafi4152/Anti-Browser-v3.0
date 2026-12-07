@@ -10,7 +10,7 @@ import java.io.InputStreamReader;
 
 public class ConfigStore {
     private static synchronized File cfgFile(Context c) {
-        return new File(ProfileDatabase.getDbRoot(c), "config_v2.json");
+        return new File(ProfileDatabase.getDbRoot(c), "config_v3.json");
     }
 
     private static synchronized JSONObject load(Context c) {
@@ -31,7 +31,7 @@ public class ConfigStore {
     private static synchronized void save(Context c, JSONObject o) {
         try {
             File f = cfgFile(c);
-            File tmp = new File(f.getParentFile(), "config_v2.tmp");
+            File tmp = new File(f.getParentFile(), "config_v3.tmp");
             FileOutputStream fos = new FileOutputStream(tmp);
             fos.write(o.toString(2).getBytes("UTF-8"));
             fos.flush();
@@ -77,14 +77,13 @@ public class ConfigStore {
     public static boolean isAutoUserCheckEnabled(Context c) { return getBool(c, "auto_user_check", true); }
     public static void setAutoUserCheckEnabled(Context c, boolean on) { setBool(c, "auto_user_check", on); }
 
-    // +8% larger crisp default viewport (93% instead of 85%)
     public static int getDefaultZoom(Context c) { return getInt(c, "global_zoom", 93); }
     public static void setDefaultZoom(Context c, int z) { setInt(c, "global_zoom", Math.max(60, Math.min(135, z))); }
 
     public static String getDefaultStartUrl(Context c) { return getStr(c, "global_start_url", "https://x.com/home"); }
     public static void setDefaultStartUrl(Context c, String u) { setStr(c, "global_start_url", (u == null || u.trim().isEmpty()) ? "https://x.com/home" : u.trim()); }
 
-    public static float getOrbOpacity(Context c) { return (float) getDouble(c, "orb_opacity", 0.55); }
+    public static float getOrbOpacity(Context c) { return (float) getDouble(c, "orb_opacity", 0.62); }
     public static void setOrbOpacity(Context c, float a) { setDouble(c, "orb_opacity", Math.max(0.25, Math.min(1.0, a))); }
 
     public static float getOrbXRatio(Context c) { return (float) getDouble(c, "orb_x_ratio", 0.98); }
@@ -107,28 +106,25 @@ public class ConfigStore {
     public static boolean isUseCromiteCustomTabs(Context c) { return getBool(c, "use_cromite_tabs", false); }
     public static void setUseCromiteCustomTabs(Context c, boolean on) { setBool(c, "use_cromite_tabs", on); }
 
-    // Optional DJ / RGB Corner Lighting (default false so zero battery/FPS overhead unless toggled ON)
-    public static boolean isDjLightingEnabled(Context c) { return getBool(c, "opt_dj_lighting", false); }
+    // 3D DJ Corner & Card Pulse Lighting ON by default!
+    public static boolean isDjLightingEnabled(Context c) { return getBool(c, "opt_dj_lighting", true); }
     public static void setDjLightingEnabled(Context c, boolean on) { setBool(c, "opt_dj_lighting", on); }
 
-    // Multi-pattern Haptic Vibration (default ON)
     public static boolean isHapticEnabled(Context c) { return getBool(c, "haptic_enabled", true); }
     public static void setHapticEnabled(Context c, boolean on) { setBool(c, "haptic_enabled", on); }
 
-    // 30-Minute Auto-Morphing Chameleon Theme & Font Engine (default ON!)
     public static boolean isAutoMorph30Min(Context c) { return getBool(c, "auto_morph_30m", true); }
     public static void setAutoMorph30Min(Context c, boolean on) { setBool(c, "auto_morph_30m", on); }
 
-    public static int getThemeIndex(Context c) { return getInt(c, "theme_idx", 0); }
-    public static void setThemeIndex(Context c, int idx) { setInt(c, "theme_idx", Math.max(0, idx % 10)); }
+    public static int getThemeSeed(Context c) { return getInt(c, "theme_seed_v3", 0); }
+    public static void setThemeSeed(Context c, int seed) { setInt(c, "theme_seed_v3", Math.abs(seed)); }
 
     public static int getFontIndex(Context c) { return getInt(c, "font_idx", 0); }
-    public static void setFontIndex(Context c, int idx) { setInt(c, "font_idx", Math.max(0, idx % 6)); }
+    public static void setFontIndex(Context c, int idx) { setInt(c, "font_idx", Math.max(0, idx % 8)); }
 
     public static long getLastMorphMs(Context c) { return getLong(c, "last_morph_ms", 0L); }
     public static void setLastMorphMs(Context c, long ms) { setLong(c, "last_morph_ms", ms); }
 
-    // Exact Return Scroll + Highlight state (cross-process atomic!)
     public static void setLastReturnedProfile(Context c, String pid, String action) {
         try {
             JSONObject o = load(c);

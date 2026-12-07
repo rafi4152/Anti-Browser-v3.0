@@ -1,8 +1,8 @@
 (function() {
   if (window.__b40Auto) return;
 
-  // 1. X HOME SIGN-IN STABILIZER (NEVER hides X's native BottomBar!)
-  (function stabilizeXSignIn() {
+  // 1. X HOME SIGN-IN STABILIZER + FULL-SCREEN TAP-TO-SIGNIN & TAP-TO-CONTINUE LOCKS!
+  (function installSmartTapLocks() {
     try {
       if (!location.hostname.includes("x.com") && !location.hostname.includes("twitter.com")) return;
       if (!document.getElementById("_b40_x_stable")) {
@@ -21,12 +21,137 @@
           a[data-testid="loginButton"], a[data-testid="signupButton"] {
             min-height: 44px !important;
             transition: none !important;
+            box-shadow: 0 0 14px rgba(0, 229, 255, 0.75) !important;
+            border: 1.5px solid #00E5FF !important;
           }
         `;
         (document.head || document.documentElement).appendChild(st);
       }
+
+      function isOwnUi(t) {
+        return t && t.closest && t.closest("#_b40_pop, #_b40c_box, #_b40_dl");
+      }
+
+      function findLandingSignInOrSignUpBtn() {
+        if (document.querySelector('[data-testid="AppTabBar_Profile_Link"]')) return null;
+        // Look for Sign in / Log in or Create account buttons on landing splash (6441.jpg)
+        const direct = document.querySelector('a[data-testid="loginButton"], a[href="/login"], a[href*="/i/flow/login"], a[data-testid="signupButton"], a[href="/i/flow/signup"]');
+        if (direct) return direct;
+        const bodyTxt = (document.body?.innerText || "");
+        if (bodyTxt.includes("Already have an account?") || bodyTxt.includes("Get the app")) {
+          const btns = [...document.querySelectorAll('a, button, [role="button"]')];
+          return btns.find(el => /^(sign in|log in|create account|sign up)$/i.test((el.innerText || "").trim())) || null;
+        }
+        return null;
+      }
+
+      function findOnboardingContinueBtn() {
+        if (document.querySelector('[data-testid="AppTabBar_Profile_Link"]')) return null;
+        const u = location.href.toLowerCase();
+        const hasInput = Boolean(document.querySelector('input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[autocomplete="username"], input[name="text"]'));
+        if (!hasInput && !u.includes("onboarding") && !u.includes("/flow/login") && !u.includes("/flow/signup")) return null;
+        const candidates = [...document.querySelectorAll('button, [role="button"], a[role="button"]')];
+        return candidates.find(el => {
+          const txt = (el.innerText || "").trim();
+          if (!txt) return false;
+          if (/google|apple|phone|terms|privacy|cookie|forgot/i.test(txt)) return false;
+          return /^(continue|next|log in|sign in)$/i.test(txt);
+        }) || null;
+      }
+
+      let lastLockFire = 0;
+      function handleLockedTap(e) {
+        const t = e.target;
+        if (isOwnUi(t)) return;
+        const now = Date.now();
+        if (now - lastLockFire < 320) return;
+
+        // Case A: Onboarding / Email Login Screen (6442.jpg) — allow tapping/typing inside <input>/<textarea>, redirect ALL OTHER taps to "Continue"!
+        const contBtn = findOnboardingContinueBtn();
+        if (contBtn) {
+          if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || (t.closest && t.closest("label, input, textarea")))) {
+            return; // User is typing/pasting email or password — allow normally!
+          }
+          lastLockFire = now;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          contBtn.click();
+          return;
+        }
+
+        // Case B: Logged-out X Landing Page (6441.jpg) — redirect EVERY tap anywhere on the page directly to Sign in / Sign up!
+        const signBtn = findLandingSignInOrSignUpBtn();
+        if (signBtn) {
+          lastLockFire = now;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          signBtn.click();
+          if (signBtn.tagName === "A" && signBtn.href) {
+            setTimeout(() => {
+              if (findLandingSignInOrSignUpBtn()) location.href = signBtn.href;
+            }, 180);
+          }
+        }
+      }
+
+      document.addEventListener("click", handleLockedTap, true);
+      document.addEventListener("touchend", handleLockedTap, true);
     } catch (e) {}
   })();
+
+  // 2. LIVE USERNAME & SUSPENSION DETECTOR (Intercepts X API responses + DOM profile link)
+  let reportedUser = "";
+  function reportUsername(u) {
+    if (!u || typeof u !== "string") return;
+    const clean = u.replace("@", "").trim();
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(clean)) return;
+    if (["home", "explore", "notifications", "messages", "i", "settings", "login", "signup", "x", "twitter"].includes(clean.toLowerCase())) return;
+    if (reportedUser === clean) return;
+    reportedUser = clean;
+    if (window.B40Bridge && window.B40Bridge.onUserDetected) {
+      window.B40Bridge.onUserDetected(clean);
+    }
+  }
+
+  function scanDomForUsername() {
+    try {
+      const profLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+      if (profLink) {
+        const href = (profLink.getAttribute("href") || "").replace(/^\/+/, "").split("/")[0];
+        if (href) reportUsername(href);
+      }
+      const acctBtn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+      if (acctBtn) {
+        const m = (acctBtn.innerText || "").match(/@([A-Za-z0-9_]{1,15})/);
+        if (m) reportUsername(m[1]);
+      }
+    } catch (e) {}
+  }
+
+  // Hook fetch & XHR to catch screen_name from settings.json or Viewer GraphQL immediately
+  const _origFetchAuto = window.fetch;
+  window.fetch = function(u, o) {
+    return _origFetchAuto.apply(this, arguments).then(r => {
+      try {
+        const s = typeof u === "string" ? u : (u && u.url ? u.url : "");
+        if (s.includes("settings.json") || s.includes("Viewer") || s.includes("UserByScreenName")) {
+          r.clone().text().then(txt => {
+            const m = txt.match(/"screen_name"\s*:\s*"([A-Za-z0-9_]{1,15})"/);
+            if (m) reportUsername(m[1]);
+          }).catch(() => {});
+        }
+      } catch (e) {}
+      return r;
+    });
+  };
+
+  setInterval(() => {
+    scanDomForUsername();
+    if (isLockedOrCaptcha() && window.B40Bridge) window.B40Bridge.onAccountSuspended();
+  }, 2000);
+  setTimeout(scanDomForUsername, 900);
 
   let running = false, timer = null, done = 0, target = 50, action = "mix", keyword = "", replyText = "";
   let useHumanCap = false, minMs = 40, maxMs = 280, minimized = false;
@@ -96,10 +221,7 @@
   }
 
   function nextDelayMs() {
-    if (!useHumanCap) {
-      // Storm speed: 30ms to 320ms
-      return 30 + Math.floor(Math.random() * 290);
-    }
+    if (!useHumanCap) return 30 + Math.floor(Math.random() * 290);
     const lo = Math.max(20, Math.min(2000, minMs));
     const hi = Math.max(lo, Math.min(2000, maxMs));
     return lo + Math.floor(Math.random() * (hi - lo + 1));
@@ -297,17 +419,6 @@
     document.getElementById("_b40_rep").style.display = (action === "reply") ? "block" : "none";
     document.getElementById("_b40_ttl").textContent = "⚡ " + (title || "X Storm Runner");
   }
-
-  setTimeout(() => {
-    try {
-      const a = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
-      if (a && window.B40Bridge) {
-        const u = (a.getAttribute("href") || "").replace("/", "").trim();
-        if (u && /^[A-Za-z0-9_]{1,15}$/.test(u)) window.B40Bridge.onUserDetected(u);
-      }
-      if (isLockedOrCaptcha() && window.B40Bridge) window.B40Bridge.onAccountSuspended();
-    } catch (e) {}
-  }, 1500);
 
   window.__b40Auto = { open, stop };
 })();

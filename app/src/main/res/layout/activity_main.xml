@@ -12,20 +12,20 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Top App Bar -->
+        <!-- Top App Bar (Zero Overlap Spacing) -->
         <LinearLayout
             android:id="@+id/topBarMain"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="58dp"
             android:background="@color/bg_bar"
             android:elevation="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
+            android:paddingHorizontal="10dp">
 
             <ImageView
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:contentDescription="Logo"
                 android:src="@drawable/ic_browser40_logo" />
 
@@ -33,55 +33,56 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvAppTitle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-condensed"
                     android:singleLine="true"
-                    android:text="Browser 4.0 Pro v2"
+                    android:text="Browser 4.0 Pro"
                     android:textColor="@color/txt_primary"
-                    android:textSize="16sp"
+                    android:textSize="15.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvEngineBadge"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="X-Shield • 120Hz • 0/500 pts"
+                    android:text="120Hz • Striker • 0/500"
                     android:textColor="@color/accent_cyan"
-                    android:textSize="10sp" />
+                    android:textSize="9.8sp" />
             </LinearLayout>
 
             <ImageButton
                 android:id="@+id/btnTopHistory"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="5dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_surface"
                 android:contentDescription="History"
-                android:padding="8dp"
+                android:padding="7dp"
                 android:src="@drawable/ic_history" />
 
             <LinearLayout
                 android:id="@+id/btnTopTrash"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_surface"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="9dp">
+                android:paddingHorizontal="8dp">
 
                 <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
                     android:contentDescription="Trash"
                     android:src="@drawable/ic_trash" />
 
@@ -89,25 +90,25 @@
                     android:id="@+id/tvTrashCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginStart="3dp"
                     android:text="0"
                     android:textColor="@color/txt_primary"
-                    android:textSize="11.5sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnTopBulk"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:background="@drawable/bg_btn_cyan"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp">
+                android:paddingHorizontal="9dp">
 
                 <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
                     android:contentDescription="Bulk"
                     android:src="@drawable/ic_bulk" />
 
@@ -115,15 +116,15 @@
                     android:id="@+id/tvBulkLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginStart="3dp"
                     android:text="Bulk"
                     android:textColor="#060B16"
-                    android:textSize="11.5sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Bulk Action Bar -->
+        <!-- Bulk Action Bar with Bulk Organize Button -->
         <LinearLayout
             android:id="@+id/bulkActionBar"
             android:layout_width="match_parent"
@@ -131,57 +132,70 @@
             android:background="#152238"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="7dp"
+            android:padding="6dp"
             android:visibility="gone">
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnSelectAll"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="33dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_surface"
-                android:paddingHorizontal="8dp"
-                android:text="সব সিলেক্ট"
+                android:paddingHorizontal="7dp"
+                android:text="সব"
                 android:textAllCaps="false"
                 android:textColor="@color/txt_primary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnBulkImport"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="33dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_gold"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="7dp"
                 android:text="📥 Import"
                 android:textAllCaps="false"
                 android:textColor="#060B16"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnBulkOrganize"
+                android:layout_width="wrap_content"
+                android:layout_height="33dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_btn_purple"
+                android:paddingHorizontal="7dp"
+                android:text="🗂️ Organize"
+                android:textAllCaps="false"
+                android:textColor="@color/txt_primary"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnBulkLaunch10"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginEnd="5dp"
+                android:layout_height="33dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_primary"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="7dp"
                 android:text="▶ রান"
                 android:textAllCaps="false"
                 android:textColor="#060B16"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnBulkHub"
                 android:layout_width="0dp"
-                android:layout_height="34dp"
+                android:layout_height="33dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_btn_cyan"
                 android:text="⚡ বাল্ক (0)"
                 android:textAllCaps="false"
                 android:textColor="#060B16"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -197,7 +211,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="vertical"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="11dp"
                 android:paddingTop="8dp">
 
                 <!-- Stats Strip -->
@@ -268,10 +282,10 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Search + Folder + Quick Batch Launch -->
+                <!-- Search + Folder Organize + Folder Manager + Quick Batch Launch -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="7dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
@@ -282,31 +296,44 @@
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:background="@drawable/bg_input_dark"
-                        android:hint="সার্চ (@user, নাম, টোকেন, নোট)..."
-                        android:paddingHorizontal="12dp"
+                        android:hint="সার্চ (@user, নাম, টোকেন)..."
+                        android:paddingHorizontal="10dp"
                         android:singleLine="true"
                         android:textColor="@color/txt_primary"
                         android:textColorHint="@color/txt_secondary"
-                        android:textSize="12sp" />
+                        android:textSize="11.5sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnFolderOrganize"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_btn_purple"
+                        android:paddingHorizontal="8dp"
+                        android:text="🗂️ Organize"
+                        android:textAllCaps="false"
+                        android:textColor="@color/txt_primary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
 
                     <ImageButton
                         android:id="@+id/btnFolderManager"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:layout_marginStart="5dp"
+                        android:layout_width="38dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
                         android:background="@drawable/bg_btn_surface"
                         android:contentDescription="Bulk Folders"
-                        android:padding="9dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_folder" />
 
                     <ImageButton
                         android:id="@+id/btnQuickRun10"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:layout_marginStart="5dp"
+                        android:layout_width="38dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
                         android:background="@drawable/bg_btn_primary"
                         android:contentDescription="Batch Launch"
-                        android:padding="9dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_bolt" />
                 </LinearLayout>
 
@@ -432,12 +459,11 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Optional DJ / RGB Corner Edge Frame -->
+    <!-- Full-Screen 3D DJ / RGB Corner Lighting Frame -->
     <View
         android:id="@+id/djCornerFrameMain"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clickable="false"
-        android:focusable="false"
-        android:visibility="gone" />
+        android:focusable="false" />
 </FrameLayout>

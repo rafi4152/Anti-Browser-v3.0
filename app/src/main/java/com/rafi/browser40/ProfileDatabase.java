@@ -11,6 +11,7 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -56,7 +57,6 @@ public class ProfileDatabase {
         } catch (Exception ignored) {}
     }
 
-    // Strictly deduplicated profile loader by ID so duplicate profile cards NEVER appear!
     public static synchronized JSONArray loadProfiles(Context c) {
         JSONArray raw = loadArray(new File(getDbRoot(c), "profiles.json"));
         JSONArray clean = new JSONArray();
@@ -177,6 +177,96 @@ public class ProfileDatabase {
         return max + 1;
     }
 
+    // FOLDER-SCOPED ORGANIZE ENGINE: Organizes ONLY profiles inside targetFolder (or selectedIds if non-empty)!
+    public static synchronized String organizeScoped(Context c, String targetFolder, Set<String> onlyIds, String mode, String renamePrefix) {
+        JSONArray all = loadProfiles(c);
+        JSONArray trashArr = loadTrash(c);
+        List<JSONObject> scoped = new ArrayList<>();
+        List<JSONObject> untouched = new ArrayList<>();
+
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o == null) continue;
+            boolean inFolder = "All".equals(targetFolder) || targetFolder.equals(o.optString("folder", "X Main"));
+            boolean inSel = (onlyIds == null || onlyIds.isEmpty()) || onlyIds.contains(o.optString("id"));
+            if (inFolder && inSel) scoped.add(o);
+            else untouched.add(o);
+        }
+
+        if (scoped.isEmpty()) return "⚠️ এই ফোল্ডারে অর্গানাইজ করার মতো প্রোফাইল নেই!";
+
+        int movedTrash = 0;
+        try {
+            if ("SORT_STATUS".equals(mode)) {
+                Collections.sort(scoped, (a, b) -> statusRank(a.optString("x_status")) - statusRank(b.optString("x_status")));
+                for (int i = 0; i < scoped.size(); i++) scoped.get(i).put("serial", i + 1);
+            } else if ("RENUMBER".equals(mode)) {
+                for (int i = 0; i < scoped.size(); i++) {
+                    JSONObject o = scoped.get(i);
+                    o.put("serial", i + 1);
+                    String nm = o.optString("name", "");
+                    if (nm.startsWith("X-PRO ") || nm.isEmpty()) o.put("name", "X-PRO " + (i + 1));
+                }
+            } else if ("PIN_LIVE".equals(mode)) {
+                for (JSONObject o : scoped) {
+                    o.put("pinned", "LIVE".equals(o.optString("x_status")));
+                }
+            } else if ("DEDUP".equals(mode)) {
+                Set<String> seenTok = new HashSet<>();
+                Set<String> seenUsr = new HashSet<>();
+                List<JSONObject> unique = new ArrayList<>();
+                for (JSONObject o : scoped) {
+                    String tk = o.optString("auth_token", "").trim();
+                    String us = o.optString("x_user", "").trim().toLowerCase();
+                    boolean dup = (!tk.isEmpty() && seenTok.contains(tk)) || (!us.isEmpty() && seenUsr.contains(us));
+                    if (dup) {
+                        trashArr.put(o);
+                        movedTrash++;
+                    } else {
+                        if (!tk.isEmpty()) seenTok.add(tk);
+                        if (!us.isEmpty()) seenUsr.add(us);
+                        unique.add(o);
+                    }
+                }
+                scoped = unique;
+                saveTrash(c, trashArr);
+            } else if ("RENAME_PREFIX".equals(mode)) {
+                String pfx = (renamePrefix == null || renamePrefix.trim().isEmpty()) ? targetFolder : renamePrefix.trim();
+                for (int i = 0; i < scoped.size(); i++) {
+                    scoped.get(i).put("serial", i + 1);
+                    scoped.get(i).put("name", pfx + " #" + (i + 1));
+                }
+            } else if ("TRASH_DEAD".equals(mode)) {
+                List<JSONObject> alive = new ArrayList<>();
+                for (JSONObject o : scoped) {
+                    String st = o.optString("x_status", "NEW");
+                    if ("SUSPENDED".equals(st) || "DEAD".equals(st)) {
+                        trashArr.put(o);
+                        movedTrash++;
+                    } else {
+                        alive.add(o);
+                    }
+                }
+                scoped = alive;
+                saveTrash(c, trashArr);
+            }
+        } catch (Exception ignored) {}
+
+        JSONArray merged = new JSONArray();
+        for (JSONObject o : untouched) merged.put(o);
+        for (JSONObject o : scoped) merged.put(o);
+        saveProfiles(c, merged);
+
+        if (movedTrash > 0) return "✅ [" + targetFolder + "] অর্গানাইজ সম্পন্ন — " + movedTrash + "টি Trash-এ সরানো হয়েছে!";
+        return "✅ [" + targetFolder + "] ফোল্ডারের " + scoped.size() + "টি প্রোফাইল সুন্দরভাবে অর্গানাইজ হয়েছে!";
+    }
+
+    private static int statusRank(String st) {
+        if ("LIVE".equals(st)) return 0;
+        if ("NEW".equals(st) || "CHECK".equals(st)) return 1;
+        return 2;
+    }
+
     public static synchronized int bulkImportRawText(Context c, String rawText, String targetFolder) {
         if (rawText == null || rawText.trim().isEmpty()) return 0;
         JSONArray profs = loadProfiles(c);
@@ -192,7 +282,6 @@ public class ProfileDatabase {
                     JSONObject item = arr.optJSONObject(i);
                     if (item == null) continue;
                     if (item.has("name") && item.has("value") && !item.has("auth_token")) {
-                        // Single cookie JSON array -> 1 profile
                         JSONObject p = createNewProfile(c, serial++, targetFolder);
                         CredentialParser.applyToProfile(p, CredentialParser.parseLine(trimmed));
                         profs.put(p);
@@ -218,7 +307,7 @@ public class ProfileDatabase {
                     }
                 }
             } else {
-                for (String line : trimmed.split("\r?\n")) {
+                for (String line : trimmed.split("\\r?\\n")) {
                     String ln = line.trim();
                     if (ln.isEmpty() || ln.startsWith("#")) continue;
                     CredentialParser.Parsed parsed = CredentialParser.parseLine(ln);

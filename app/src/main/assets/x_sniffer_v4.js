@@ -13,6 +13,11 @@
     const l = u.toLowerCase();
     return l.includes("video_thumb") || l.includes("amplify_video") || l.includes("tweet_video");
   }
+  function extractMediaIdFromPoster(u) {
+    if (!u || typeof u !== "string") return "";
+    const m = u.match(/(?:ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\/(\d{10,22})/);
+    return m ? m[1] : "";
+  }
   function score(u) {
     const m = u.match(/\/(\d+)x(\d+)\//);
     return m ? parseInt(m[1], 10) * parseInt(m[2], 10) : 100000;
@@ -28,26 +33,36 @@
     if (out.length === 2) return [out[0], out[1]];
     return [out[0], out[Math.floor(out.length / 2)], out[out.length - 1]];
   }
-  function addTid(tid, u) {
-    if (!isMp4(u) || !tid) return;
+  function addKey(key, u) {
+    if (!isMp4(u) || !key) return;
     const clean = u.replace(/\\\//g, "/").trim();
-    if (!mp4Map.has(tid)) mp4Map.set(tid, new Set());
-    mp4Map.get(tid).add(clean);
+    if (!mp4Map.has(key)) mp4Map.set(key, new Set());
+    mp4Map.get(key).add(clean);
   }
   function walkJson(node, tid, vis, dep) {
-    if (!node || typeof node !== "object" || dep > 14 || vis.has(node)) return;
+    if (!node || typeof node !== "object" || dep > 16 || vis.has(node)) return;
     vis.add(node);
     if (Array.isArray(node)) { node.forEach(x => walkJson(x, tid, vis, dep + 1)); return; }
     const nextTid = (typeof node.rest_id === "string" && /^\d{15,22}$/.test(node.rest_id)) ? node.rest_id :
                     (typeof node.id_str === "string" && /^\d{15,22}$/.test(node.id_str)) ? node.id_str : tid;
     if (node.video_info && Array.isArray(node.video_info.variants)) {
-      node.video_info.variants.forEach(v => { if (v && v.url) addTid(nextTid, v.url); });
+      node.video_info.variants.forEach(v => {
+        if (v && v.url) {
+          addKey(nextTid, v.url);
+          const mid = (v.url.match(/\/(\d{12,22})\//) || [])[1];
+          if (mid) addKey(mid, v.url);
+        }
+      });
     }
     for (const k in node) {
       try {
         const val = node[k];
         if (typeof val === "string" && val.includes("video.twimg.com")) {
-          (val.match(/https?:\\?\/\\?\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || []).forEach(u => addTid(nextTid, u));
+          (val.match(/https?:\\?\/\\?\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || []).forEach(u => {
+            addKey(nextTid, u);
+            const mid = (u.match(/\/(\d{12,22})\//) || [])[1];
+            if (mid) addKey(mid, u);
+          });
         } else if (val && typeof val === "object") {
           walkJson(val, nextTid, vis, dep + 1);
         }
@@ -60,7 +75,7 @@
     return _of.apply(this, arguments).then(r => {
       try {
         const s = typeof u === "string" ? u : (u && u.url ? u.url : "");
-        if (s.includes("graphql") || s.includes("Tweet") || s.includes("Timeline") || s.includes("cards") || s.includes("adaptive")) {
+        if (s.includes("graphql") || s.includes("Tweet") || s.includes("Timeline") || s.includes("cards") || s.includes("adaptive") || s.includes("User")) {
           r.clone().json().then(j => walkJson(j, "", new WeakSet(), 0)).catch(() => {});
         }
       } catch (e) {}
@@ -87,10 +102,10 @@
     if (!scopeEl) return found;
     const vis = new WeakSet();
     function walkFiber(obj, dep) {
-      if (!obj || typeof obj !== "object" || dep > 14 || vis.has(obj)) return;
+      if (!obj || typeof obj !== "object" || dep > 16 || vis.has(obj)) return;
       vis.add(obj);
       if (Array.isArray(obj)) {
-        for (let i = 0; i < Math.min(obj.length, 25); i++) walkFiber(obj[i], dep + 1);
+        for (let i = 0; i < Math.min(obj.length, 30); i++) walkFiber(obj[i], dep + 1);
         return;
       }
       if (obj.video_info && Array.isArray(obj.video_info.variants)) {
@@ -111,7 +126,7 @@
         } catch (e) {}
       }
     }
-    const nodes = [scopeEl, ...scopeEl.querySelectorAll("video,[data-testid='videoPlayer'],[data-testid='card.wrapper'],[data-testid='tweetPhoto'],div")].slice(0, 40);
+    const nodes = [scopeEl, ...scopeEl.querySelectorAll("video,[data-testid='videoPlayer'],[data-testid='card.wrapper'],[data-testid='tweetPhoto'],div")].slice(0, 45);
     for (const el of nodes) {
       for (const k in el) {
         if (k.startsWith("__reactProps") || k.startsWith("__reactFiber")) walkFiber(el[k], 0);
@@ -135,8 +150,25 @@
     const scope = art || (vid ? vid.closest("div") : null);
     if (vid && isMp4(vid.currentSrc || vid.src)) arr.push(vid.currentSrc || vid.src);
     if (vid) vid.querySelectorAll("source").forEach(s => { if (isMp4(s.src)) arr.push(s.src); });
+
     const tid = getTid(art);
     if (tid && mp4Map.has(tid)) mp4Map.get(tid).forEach(u => arr.push(u));
+
+    // Match poster media ID against mp4Map & Performance Resource Timing entries for this exact video!
+    let posterMediaId = vid ? extractMediaIdFromPoster(vid.poster) : "";
+    if (!posterMediaId && scope) {
+      const thumbImg = scope.querySelector('img[src*="video_thumb"],img[src*="amplify_video"],img[src*="tweet_video"]');
+      if (thumbImg) posterMediaId = extractMediaIdFromPoster(thumbImg.src);
+    }
+    if (posterMediaId) {
+      if (mp4Map.has(posterMediaId)) mp4Map.get(posterMediaId).forEach(u => arr.push(u));
+      try {
+        performance.getEntriesByType("resource").forEach(e => {
+          if (isMp4(e.name) && e.name.includes(posterMediaId)) arr.push(e.name);
+        });
+      } catch (e) {}
+    }
+
     if (scope) extractFromScopedFiber(scope).forEach(u => arr.push(u));
     return top3(arr);
   }
