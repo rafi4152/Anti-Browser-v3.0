@@ -334,7 +334,7 @@ public class BrowserActivity extends Activity {
                     if (targetUrl.contains("/i/profile") || title.contains("Prof")) {
                         String u = profile != null ? profile.optString("x_user", "").trim() : "";
                         if (!u.isEmpty()) navigateSmart("https://x.com/" + u);
-                        else evalActiveJs("(function(){let p=document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');if(p)p.click();else location.href='https://x.com/i/profile';})();");
+                        else evalActiveJs("(function(){let p=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]');if(p)p.click();else location.href='https://x.com/i/profile';})();");
                     } else navigateSmart(targetUrl);
                 });
                 row.addView(b);
