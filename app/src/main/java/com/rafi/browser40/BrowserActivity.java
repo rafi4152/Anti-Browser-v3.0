@@ -1,12 +1,11 @@
 package com.rafi.browser40;
 
+import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
-import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -15,9 +14,9 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -59,19 +58,17 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public class BrowserActivity extends AppCompatActivity {
 
-    public static final String ACTION_STOP_SLOT = "com.rafi.browser40.STOP_SLOT";
-
     private FrameLayout rootFrame, primarySlot, secondarySlot;
-    private LinearLayout brTabStrip, dualDividerBar;
+    private LinearLayout browserTopBar, brTabStrip, dualDividerBar;
     private TextView tvDualSecondName;
     private EditText etUrl;
     private ProgressBar progressBar;
-    private View dimmerOverlay;
+    private View dimmerOverlay, djCornerFrameBrowser;
     private ImageButton floatingOrb;
+    private ValueAnimator djAnimator;
 
     private final List<WebView> tabs = new ArrayList<>();
     private final List<String> tabTitles = new ArrayList<>();
@@ -84,7 +81,6 @@ public class BrowserActivity extends AppCompatActivity {
     private volatile boolean sessionRestored = false;
     private boolean dualViewActive = false;
 
-    private final CopyOnWriteArrayList<String> nativeSniffedMp4 = new CopyOnWriteArrayList<>();
     private ValueCallback<Uri[]> pendingUpload;
     private PermissionRequest pendingWebPerm;
     private String pendingDlUrl;
@@ -92,24 +88,11 @@ public class BrowserActivity extends AppCompatActivity {
     private long lastBackMs = 0L;
     private final Map<String, String> jsCache = new HashMap<>();
 
-    private final BroadcastReceiver stopReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null) return;
-            String targetPid = intent.getStringExtra("pid");
-            int targetSlot = intent.getIntExtra("slot", -1);
-            if ((targetPid != null && targetPid.equals(activeLoadedPid)) || (targetSlot > 0 && targetSlot == getSlotNumber()) || intent.getBooleanExtra("stop_all", false)) {
-                saveSessionSnapshot();
-                if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask();
-                else finish();
-            }
-        }
-    };
-
     protected int getSlotNumber() { return 0; }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void bounce(View v) {
+        HapticEngine.play(this, v, HapticEngine.PATTERN_TAP);
         if (!ConfigStore.isBounceAnim(this) || v == null) return;
         v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(55).withLayer().withEndAction(() ->
             v.animate().scaleX(1f).scaleY(1f).setDuration(80).withLayer().start()
@@ -119,7 +102,8 @@ public class BrowserActivity extends AppCompatActivity {
     private void copyClip(String lbl, String val) {
         if (val == null || val.trim().isEmpty()) { Toast.makeText(this, lbl + " খালি!", Toast.LENGTH_SHORT).show(); return; }
         ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(lbl, val));
-        Toast.makeText(this, "📋 " + lbl + " কপি হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        HapticEngine.play(this, HapticEngine.PATTERN_TAP);
+        Toast.makeText(this, "📋 " + lbl + " কপি হয়েছে ✓", Toast.LENGTH_SHORT).show();
     }
 
     private String loadAsset(String name) {
@@ -145,11 +129,8 @@ public class BrowserActivity extends AppCompatActivity {
         RefreshRateHelper.forceMaxRefreshRate(this);
         setContentView(R.layout.activity_browser);
 
-        IntentFilter flt = new IntentFilter(ACTION_STOP_SLOT);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(stopReceiver, flt, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(stopReceiver, flt);
-
         rootFrame = findViewById(R.id.browserRootFrame);
+        browserTopBar = findViewById(R.id.browserTopBar);
         primarySlot = findViewById(R.id.primaryWebSlot);
         secondarySlot = findViewById(R.id.secondaryWebSlot);
         brTabStrip = findViewById(R.id.brTabStrip);
@@ -158,11 +139,17 @@ public class BrowserActivity extends AppCompatActivity {
         etUrl = findViewById(R.id.etBrUrl);
         progressBar = findViewById(R.id.brProgress);
         dimmerOverlay = findViewById(R.id.dimmerOverlay);
+        djCornerFrameBrowser = findViewById(R.id.djCornerFrameBrowser);
         floatingOrb = findViewById(R.id.floatingOrb);
 
         findViewById(R.id.btnBrBack).setOnClickListener(v -> { bounce(v); onBackPressed(); });
-        findViewById(R.id.btnBrHome).setOnClickListener(v -> { bounce(v); minimizeToController(); });
         findViewById(R.id.btnBrSites).setOnClickListener(v -> { bounce(v); showTop10ColorfulSitesModal(false); });
+        findViewById(R.id.btnBrHome).setOnClickListener(v -> { bounce(v); minimizeToController(); });
+        findViewById(R.id.btnBrStopSlot).setOnClickListener(v -> {
+            HapticEngine.play(this, v, HapticEngine.PATTERN_DELETE_WIPE);
+            stopAndReturnToController();
+        });
+
         findViewById(R.id.btnDualBack2).setOnClickListener(v -> { bounce(v); if (secondaryWeb != null && secondaryWeb.canGoBack()) secondaryWeb.goBack(); });
         findViewById(R.id.btnDualSites2).setOnClickListener(v -> { bounce(v); showTop10ColorfulSitesModal(true); });
         findViewById(R.id.btnDualReload2).setOnClickListener(v -> { bounce(v); if (secondaryWeb != null) secondaryWeb.reload(); });
@@ -178,13 +165,24 @@ public class BrowserActivity extends AppCompatActivity {
         });
 
         setupClampedGlobalOrb();
+        applyBrowserChromeTheme();
         loadFromIntent(getIntent());
+    }
+
+    private void applyBrowserChromeTheme() {
+        ThemeMorphEngine.ThemeSpec th = ThemeMorphEngine.getActiveTheme(this);
+        Typeface tf = ThemeMorphEngine.getFontTypeface(ConfigStore.getFontIndex(this));
+        browserTopBar.setBackgroundColor(th.bgBar);
+        ThemeMorphEngine.applyFontRecursive(browserTopBar, tf);
+        if (djAnimator != null) { djAnimator.cancel(); djAnimator = null; }
+        djAnimator = ThemeMorphEngine.attachOptionalDjCornerGlow(djCornerFrameBrowser, ConfigStore.isDjLightingEnabled(this));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         RefreshRateHelper.forceMaxRefreshRate(this);
+        applyBrowserChromeTheme();
         syncGlobalOrbState();
     }
 
@@ -197,7 +195,7 @@ public class BrowserActivity extends AppCompatActivity {
             if (raw != null && !raw.isEmpty()) {
                 String inId = new JSONObject(raw).optString("id", "");
                 if (!inId.isEmpty() && inId.equals(activeLoadedPid) && !tabs.isEmpty()) {
-                    Toast.makeText(this, "⚡ রিজিউম হয়েছে (কোনো রিফ্রেশ ছাড়াই!) ✅", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "⚡ রিজিউম হয়েছে (কোনো রিফ্রেশ ছাড়াই!) ✓", Toast.LENGTH_SHORT).show();
                     return;
                 }
             }
@@ -263,13 +261,14 @@ public class BrowserActivity extends AppCompatActivity {
 
     private void loadFromIntent(Intent intent) {
         sessionRestored = false;
-        nativeSniffedMp4.clear();
+        String prevPid = activeLoadedPid;
         try {
             String raw = intent.getStringExtra("profile_json");
             profile = (raw != null && !raw.isEmpty()) ? new JSONObject(raw) : ProfileDatabase.createNewProfile(this, 1, "X Main");
         } catch (Exception e) { profile = ProfileDatabase.createNewProfile(this, 1, "X Main"); }
 
         final String pid = profile.optString("id", "def");
+        final boolean fastReuse = pid.equals(prevPid) && !prevPid.isEmpty();
         activeLoadedPid = pid;
         setTaskDescription(new ActivityManager.TaskDescription("Browser 4.0 [#" + getSlotNumber() + "] " + profile.optString("name", "X-PRO")));
 
@@ -280,7 +279,7 @@ public class BrowserActivity extends AppCompatActivity {
         final String fallbackHdr = profile.optString("cookies_header", "");
         final String startUrl = profile.optString("start_url", ConfigStore.getDefaultStartUrl(this));
 
-        CookieVault.restoreAsync(this, pid, fallbackHdr, () -> runOnUiThread(() -> {
+        CookieVault.restoreAsync(this, pid, fallbackHdr, fastReuse, () -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || !pid.equals(activeLoadedPid)) return;
             sessionRestored = true;
             JSONArray savedTabs = profile.optJSONArray("saved_tabs");
@@ -318,6 +317,8 @@ public class BrowserActivity extends AppCompatActivity {
         ws.setLoadWithOverviewMode(true);
         ws.setBuiltInZoomControls(true);
         ws.setDisplayZoomControls(false);
+        ws.setSupportMultipleWindows(true);
+        ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         try {
@@ -338,17 +339,13 @@ public class BrowserActivity extends AppCompatActivity {
         wv.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
-                return u.startsWith("intent://") || u.startsWith("twitter://") || u.startsWith("fb://");
-            }
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                String raw = r.getUrl().toString(), low = raw.toLowerCase();
-                if ((low.contains(".mp4") || low.contains(".webm")) && !low.contains(".m4s") && !low.contains("init.mp4") && !low.contains("mp4a")) {
-                    if (!nativeSniffedMp4.contains(raw)) {
-                        nativeSniffedMp4.add(0, raw);
-                        if (nativeSniffedMp4.size() > 16) nativeSniffedMp4.remove(nativeSniffedMp4.size() - 1);
-                    }
+                if (u.startsWith("intent://") || u.startsWith("twitter://") || u.startsWith("fb://")) return true;
+                if (r.isForMainFrame() && !u.contains("x.com") && !u.contains("twitter.com") && !u.contains("google.com") && !u.contains("twimg.com")) {
+                    // External link opens in a NEW TAB so main X post never refreshes or loses scroll!
+                    createNewTab("Link", u, true);
+                    return true;
                 }
-                return super.shouldInterceptRequest(v, r);
+                return false;
             }
             @Override public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
@@ -373,6 +370,9 @@ public class BrowserActivity extends AppCompatActivity {
                     if (url != null && url.startsWith("http") && !etUrl.hasFocus()) etUrl.setText(url);
                     if (sessionRestored && url != null && url.contains("x.com")) saveSessionSnapshot();
                 }
+                if (url != null && url.startsWith("http") && !url.contains(".mp4")) {
+                    HistoryManager.recordVisit(getApplicationContext(), url, v.getTitle(), prof.optString("name", "X-PRO"));
+                }
                 v.evaluateJavascript(StealthJsBuilder.buildZoomCss(prof.optInt("zoom_pct", ConfigStore.getDefaultZoom(getApplicationContext()))), null);
                 String sn = loadAsset("x_sniffer_v4.js");
                 if (!sn.isEmpty()) v.evaluateJavascript(sn, null);
@@ -393,6 +393,17 @@ public class BrowserActivity extends AppCompatActivity {
                         renderTabStrip();
                     }
                 }
+            }
+            @Override public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                // Target=_blank links open cleanly in a NEW TAB without refreshing the main post!
+                createNewTab("New Tab", "about:blank", false);
+                WebView newWv = curWeb();
+                if (newWv != null && resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
+                    ((WebView.WebViewTransport) resultMsg.obj).setWebView(newWv);
+                    resultMsg.sendToTarget();
+                    return true;
+                }
+                return false;
             }
             @Override public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
@@ -429,22 +440,27 @@ public class BrowserActivity extends AppCompatActivity {
         tabs.add(wv);
         tabTitles.add(title);
         tabUrls.add(url != null ? url : "https://x.com/home");
+        // Keep all open tabs attached in primarySlot and toggle visibility for 0ms lag-free tab switching!
+        primarySlot.addView(wv);
         switchTab(tabs.size() - 1);
-        if (loadNow && url != null && !url.isEmpty()) wv.loadUrl(url);
+        if (loadNow && url != null && !url.isEmpty() && !"about:blank".equals(url)) wv.loadUrl(url);
     }
 
     private void switchTab(int idx) {
         if (idx < 0 || idx >= tabs.size()) return;
         activeTabIdx = idx;
-        primarySlot.removeAllViews();
-        primarySlot.addView(tabs.get(activeTabIdx));
-        if (!etUrl.hasFocus()) etUrl.setText(tabUrls.get(activeTabIdx));
+        for (int i = 0; i < tabs.size(); i++) {
+            tabs.get(i).setVisibility(i == idx ? View.VISIBLE : View.GONE);
+        }
+        if (!etUrl.hasFocus()) etUrl.setText(tabUrls.get(idx));
         renderTabStrip();
     }
 
     private void closeTab(int idx) {
         if (tabs.size() <= 1) return;
-        try { tabs.remove(idx).destroy(); } catch (Exception ignored) {}
+        WebView w = tabs.remove(idx);
+        primarySlot.removeView(w);
+        try { w.destroy(); } catch (Exception ignored) {}
         tabTitles.remove(idx); tabUrls.remove(idx);
         if (activeTabIdx >= tabs.size()) activeTabIdx = tabs.size() - 1;
         switchTab(activeTabIdx);
@@ -455,24 +471,24 @@ public class BrowserActivity extends AppCompatActivity {
         for (int i = 0; i < tabs.size(); i++) {
             final int ti = i; boolean act = (i == activeTabIdx);
             LinearLayout pill = new LinearLayout(this);
-            pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
             pill.setBackgroundResource(act ? R.drawable.bg_btn_cyan : R.drawable.bg_btn_surface);
             pill.setPadding(dp(7), dp(1), dp(6), dp(1));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(22));
             lp.setMargins(0, 0, dp(4), 0); pill.setLayoutParams(lp);
             TextView t = new TextView(this);
             t.setText(tabTitles.get(i)); t.setTextColor(act ? Color.parseColor("#060B16") : Color.WHITE); t.setTextSize(9.5f); t.setTypeface(null, Typeface.BOLD);
-            t.setOnClickListener(v -> switchTab(ti));
+            t.setOnClickListener(v -> { HapticEngine.play(this, v, HapticEngine.PATTERN_TAP); switchTab(ti); });
             TextView x = new TextView(this);
             x.setText(" ✕"); x.setTextColor(act ? Color.parseColor("#7F1D1D") : Color.parseColor("#FB7185")); x.setTextSize(9.5f); x.setTypeface(null, Typeface.BOLD);
-            x.setOnClickListener(v -> closeTab(ti));
+            x.setOnClickListener(v -> { HapticEngine.play(this, v, HapticEngine.PATTERN_TAP); closeTab(ti); });
             pill.addView(t); pill.addView(x); brTabStrip.addView(pill);
         }
         TextView add = new TextView(this);
         add.setText(" + "); add.setTextColor(Color.parseColor("#060B16")); add.setTextSize(11f); add.setTypeface(null, Typeface.BOLD);
-        add.setGravity(Gravity.CENTER); add.setBackgroundResource(R.drawable.bg_btn_primary);
+        add.setGravity(android.view.Gravity.CENTER); add.setBackgroundResource(R.drawable.bg_btn_primary);
         add.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(22)));
-        add.setOnClickListener(v -> createNewTab("X Home", "https://x.com/home", true));
+        add.setOnClickListener(v -> { HapticEngine.play(this, v, HapticEngine.PATTERN_TAP); createNewTab("X Home", "https://x.com/home", true); });
         brTabStrip.addView(add);
     }
 
@@ -507,7 +523,7 @@ public class BrowserActivity extends AppCompatActivity {
         final AlertDialog dlg = new AlertDialog.Builder(this).setView(sv).create();
 
         TextView head = new TextView(this);
-        head.setText(loadInView2 ? "🌟 View 2-এ কোন সাইট খুলবে?" : "🌟 ১০টি গুরুত্বপূর্ণ X ও সিকিউরিটি সাইট");
+        head.setText(loadInView2 ? "🌐 View 2-এ কোন সাইট খুলবে?" : "🌐 ১০টি গুরুত্বপূর্ণ X ও সিকিউরিটি সাইট");
         head.setTextColor(Color.parseColor("#00E5FF")); head.setTextSize(14f); head.setTypeface(null, Typeface.BOLD);
         head.setPadding(0, 0, 0, dp(10));
         lay.addView(head);
@@ -553,7 +569,7 @@ public class BrowserActivity extends AppCompatActivity {
         return R.drawable.bg_card_cyan;
     }
 
-    // DEEP DISK FACE CAPTCHA NUCLEAR WIPE (Wipes Cookies + IndexedDB + LocalStorage + ServiceWorker + On-Disk WebView Dir + Fresh Seed!)
+    // DEEP DISK FACE CAPTCHA NUCLEAR WIPE + RESET OLD BANNED STATE
     private void deleteRecursive(File f) {
         if (f == null || !f.exists()) return;
         if (f.isDirectory()) {
@@ -564,8 +580,8 @@ public class BrowserActivity extends AppCompatActivity {
     }
 
     private void nuclearFaceCaptchaWipe() {
+        HapticEngine.play(this, HapticEngine.PATTERN_DELETE_WIPE);
         CookieVault.clearVault(this, activeLoadedPid);
-        nativeSniffedMp4.clear();
         try {
             for (WebView w : tabs) {
                 try { w.stopLoading(); w.clearCache(true); w.clearHistory(); w.clearFormData(); w.destroy(); } catch (Exception ignored) {}
@@ -578,7 +594,6 @@ public class BrowserActivity extends AppCompatActivity {
             WebStorage.getInstance().deleteAllData();
             try { WebViewDatabase.getInstance(this).clearFormData(); WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword(); } catch (Throwable ignored) {}
 
-            // Physically wipe on-disk Chromium WebView storage (IndexedDB, LocalStorage, ServiceWorker, Arkose Cache) for this slot!
             File dataDir = new File(getApplicationInfo().dataDir);
             File[] subDirs = dataDir.listFiles();
             if (subDirs != null) {
@@ -599,24 +614,26 @@ public class BrowserActivity extends AppCompatActivity {
 
             JSONObject freshFp = FingerprintMatrixEngine.buildIdentity(activeLoadedPid);
             JSONObject clr = new JSONObject()
-                .put("auth_token", "").put("cookies_header", "").put("x_user", "").put("saved_tabs", new JSONArray())
+                .put("auth_token", "").put("cookies_header", "").put("x_user", "")
+                .put("x_status", "NEW")
+                .put("saved_tabs", new JSONArray())
                 .put("ua", freshFp.optString("ua")).put("device_name", freshFp.optString("device_name")).put("chrome", freshFp.optString("chrome"));
             ProfileDatabase.updateProfileFields(this, activeLoadedPid, clr);
             if (profile != null) {
-                profile.put("auth_token", ""); profile.put("cookies_header", ""); profile.put("x_user", "");
+                profile.put("auth_token", ""); profile.put("cookies_header", ""); profile.put("x_user", ""); profile.put("x_status", "NEW");
                 profile.put("ua", freshFp.optString("ua")); profile.put("device_name", freshFp.optString("device_name"));
             }
 
             createNewTab("X Fresh", "https://x.com/i/flow/signup", true);
             new AlertDialog.Builder(this)
-                .setTitle("💣 Deep Face Captcha Wipe সম্পন্ন ✅")
-                .setMessage("কুকি, IndexedDB, LocalStorage, ServiceWorker ও ক্যাশ ডিস্ক থেকে মুছে নতুন Chrome " + freshFp.optString("chrome") + " (" + freshFp.optString("device_name") + ") সিড বসানো হয়েছে!\n\n⚠️ Arkose Face Captcha এড়াতে এখনই ১ বার SIM Airplane Mode ON/OFF করে IP বদলে নাও:")
+                .setTitle("💣 Deep Face Captcha Wipe সম্পন্ন ✓")
+                .setMessage("কুকি, IndexedDB, LocalStorage, ServiceWorker এবং পুরানো ব্যান স্ট্যাটাস রিসেট হয়ে নতুন Chrome " + freshFp.optString("chrome") + " (" + freshFp.optString("device_name") + ") সিড বসেছে!\n\n⚠️ নতুন সাইনআপের আগে SIM Airplane Mode ON/OFF করে IP বদলে নাও:")
                 .setPositiveButton("✈️ Airplane Mode", (d, w) -> { try { startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)); } catch (Exception ignored) {} })
                 .setNegativeButton("ঠিক আছে", null).show();
         } catch (Exception ignored) {}
     }
 
-    // FLOATING ORB CONTROLLER PANEL (Hero Video Card Post + 1-Click All Del + Full Cookie Editor + 10 X Sites + Batch #35 + Non-Auto Bookmarklets!)
+    // FLOATING ORB CONTROLLER PANEL
     private void showMillionDollarOrbPanel() {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Color.parseColor("#060A14"));
@@ -631,7 +648,7 @@ public class BrowserActivity extends AppCompatActivity {
         head.setPadding(0, 0, 0, dp(9));
         lay.addView(head);
 
-        // 🌟 TOP HIGHLIGHTED HERO CARD: X VIDEO CARD POST!
+        // TOP HIGHLIGHTED HERO CARD: X VIDEO CARD POST!
         LinearLayout heroCard = makeOrbCard("🎬 X Video Card Post (Highlighted)", "card:// XRay + Spintax + Auto Post + Auto Pin (+30 pts)", R.drawable.bg_card_highlight, v -> {
             dlg.dismiss();
             evalCur(loadAsset("x_card_v4.js") + ";if(window.__b40Card)window.__b40Card.open();");
@@ -640,15 +657,15 @@ public class BrowserActivity extends AppCompatActivity {
         hlp.setMargins(0, 0, 0, dp(8)); heroCard.setLayoutParams(hlp);
         lay.addView(heroCard);
 
-        // ROW 1: 1-Click All Del (Face Captcha Wipe) + Full-Featured Cookie Editor (Right beside Clear Data!)
+        // ROW 1: 1-Click All Del + Full-Featured Cookie Editor
         lay.addView(orbRow2(
-            makeOrbCard("💣 1-Click All Del", "Deep Face Captcha Wipe", R.drawable.bg_card_banned, v -> { dlg.dismiss(); nuclearFaceCaptchaWipe(); }),
-            makeOrbCard("🍪 Cookie Editor", "Full Editor + Multi-Copy", R.drawable.bg_card_gold, v -> {
+            makeOrbCard("💣 1-Click All Del", "Deep Face Captcha Wipe + Reset", R.drawable.bg_card_banned, v -> { dlg.dismiss(); nuclearFaceCaptchaWipe(); }),
+            makeOrbCard("🍪 Cookie Editor", "Full Editor + Live Check + Copy", R.drawable.bg_card_gold, v -> {
                 dlg.dismiss();
                 CookieEditorDialog.show(this, profile, true, () -> {
-                    CookieVault.restoreAsync(this, activeLoadedPid, profile.optString("cookies_header", ""), () -> runOnUiThread(() -> {
+                    CookieVault.restoreAsync(this, activeLoadedPid, profile.optString("cookies_header", ""), false, () -> runOnUiThread(() -> {
                         WebView cw = curWeb(); if (cw != null) cw.loadUrl("https://x.com/home");
-                        Toast.makeText(this, "🍪 কুকি ও টোকেন আপডেট হয়ে রিলোড হয়েছে ✅", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "🍪 কুকি আপডেট হয়ে রিলোড হয়েছে ✓", Toast.LENGTH_SHORT).show();
                     }));
                 });
             })
@@ -656,30 +673,31 @@ public class BrowserActivity extends AppCompatActivity {
 
         // ROW 2: 10 Colorful Important X Sites + Video/Image Sniffer
         lay.addView(orbRow2(
-            makeOrbCard("🌟 ১০টি X সাইট", "Ads / Home / Profile / Scan", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); showTop10ColorfulSitesModal(false); }),
-            makeOrbCard("📥 Video & Image", "High/Med/Low Play/Copy/DL", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); evalCur("if(window.__b40Sniff)window.__b40Sniff.scanCurrent();"); })
+            makeOrbCard("🌐 ১০টি X সাইট", "Ads / Home / Profile / Scan", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); showTop10ColorfulSitesModal(false); }),
+            makeOrbCard("📥 Video & Image", "High/Med/Low New Tab/Copy/DL", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); evalCur("if(window.__b40Sniff)window.__b40Sniff.scanCurrent();"); })
         ));
 
-        // ROW 3: X Anti-Bot Runner + Batch #35 Offline Spintax/Hooks/ID
+        // ROW 3: X Storm Auto Runner + Batch #35 Offline Spintax/Hooks/ID
         lay.addView(orbRow2(
-            makeOrbCard("⚡ Anti-Bot রানার", "10/30/50/100 + Anti-Link", R.drawable.bg_card_purple, v -> { dlg.dismiss(); showAntiBotPicker(); }),
-            makeOrbCard("🎲 Spintax ও ID (#35)", "অফলাইন Viral Hook + ID", R.drawable.bg_card_pink, v -> { dlg.dismiss(); showOfflineSpintaxModal(); })
+            makeOrbCard("⚡ X Storm Runner", "তুফান স্পিড + মিনিমাইজ/ড্র্যাগ", R.drawable.bg_card_purple, v -> { dlg.dismiss(); showAntiBotPicker(); }),
+            makeOrbCard("🎲 Spintax & ID (#35)", "অফলাইন Viral Hook + ID", R.drawable.bg_card_pink, v -> { dlg.dismiss(); showOfflineSpintaxModal(); })
         ));
 
-        // ROW 4: Custom Bookmarklets/JS (Strictly Non-Auto-Play) + Dual Multi-View Toggle
+        // ROW 4: Protected Custom Bookmarklets/JS (RUN ONLY — NO DELETE/EDIT!) + Deduplicated History
         lay.addView(orbRow2(
-            makeOrbCard("🔖 Custom JS / BM", "Non-Auto ম্যানুয়াল রানার", R.drawable.bg_card_blue, v -> { dlg.dismiss(); showManualBookmarkletsDialog(); }),
-            makeOrbCard(dualViewActive ? "🖥️ Multi-View OFF" : "🖥️ Multi-View ON", "১ স্ক্রিনে ২টা X ভিউ", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); setDualViewVisible(!dualViewActive); })
+            makeOrbCard("🔖 Custom JS / BM", "সেফ ১-ট্যাপ রান (নো ডিলিট!)", R.drawable.bg_card_blue, v -> { dlg.dismiss(); showProtectedBookmarkletsDialog(); }),
+            makeOrbCard("🕒 History (Dedup)", "Chrome/GoLogin অর্গানাইজড লগ", R.drawable.bg_card_cyan, v -> { dlg.dismiss(); showDedupHistoryModal(); })
         ));
 
-        // ROW 5: SIM Airplane Mode IP + Fingerprint Self-Audit
+        // ROW 5: Dual Multi-View Toggle + SIM Airplane Mode IP + Self-Audit
         lay.addView(orbRow2(
-            makeOrbCard("✈️ SIM IP বদলাও", "Airplane Mode শর্টকাট", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); try { startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)); } catch (Exception ignored) {} }),
-            makeOrbCard("🛡️ Audit + Cromite", "রিয়েল UA চেক ও ব্রিজ", R.drawable.bg_card_purple, v -> {
+            makeOrbCard(dualViewActive ? "🪟 Multi-View OFF" : "🪟 Multi-View ON", "২ স্ক্রিনে X ভিউ", R.drawable.bg_card_emerald, v -> { dlg.dismiss(); setDualViewVisible(!dualViewActive); }),
+            makeOrbCard("✈️ SIM IP & Audit", "Airplane IP + Cromite চেক", R.drawable.bg_card_purple, v -> {
                 dlg.dismiss();
-                new AlertDialog.Builder(this).setTitle("🛡️ Security Self-Audit")
+                new AlertDialog.Builder(this).setTitle("🛡️ Security & SIM IP")
                     .setMessage(FingerprintMatrixEngine.getSelfAuditSummary(profile) + "\n\n" + CromiteBridge.getActiveWebViewEngineInfo(this))
-                    .setPositiveButton("ঠিক আছে", null).show();
+                    .setPositiveButton("✈️ Airplane Mode", (d, w) -> { try { startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)); } catch (Exception ignored) {} })
+                    .setNegativeButton("ঠিক আছে", null).show();
             })
         ));
 
@@ -703,13 +721,13 @@ public class BrowserActivity extends AppCompatActivity {
         });
 
         final TextView tvOp = new TextView(this);
-        tvOp.setText("👻 ফ্লোটিং বাটন অপাসিটি: " + Math.round(ConfigStore.getOrbOpacity(this) * 100) + "% (সব প্রোফাইলে সেভ)");
+        tvOp.setText("🔘 ফ্লোটিং বাটন অপাসিটি: " + Math.round(ConfigStore.getOrbOpacity(this) * 100) + "%");
         tvOp.setTextColor(Color.WHITE); tvOp.setTextSize(11.5f); tvOp.setPadding(0, dp(6), 0, 0);
         SeekBar sbOp = new SeekBar(this); sbOp.setMax(75); sbOp.setProgress(Math.max(0, Math.round(ConfigStore.getOrbOpacity(this) * 100) - 25));
         sbOp.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
                 int pct = p + 25; float a = pct / 100f; ConfigStore.setOrbOpacity(BrowserActivity.this, a);
-                floatingOrb.setAlpha(a); tvOp.setText("👻 ফ্লোটিং বাটন অপাসিটি: " + pct + "% (সব প্রোফাইলে সেভ)");
+                floatingOrb.setAlpha(a); tvOp.setText("🔘 ফ্লোটিং বাটন অপাসিটি: " + pct + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -745,8 +763,7 @@ public class BrowserActivity extends AppCompatActivity {
     }
 
     private void showOfflineSpintaxModal() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Color.parseColor("#060A14"));
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Color.parseColor("#060A14"));
         LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(14), dp(14), dp(14));
         final AlertDialog dlg = new AlertDialog.Builder(this).setView(sv).create();
 
@@ -755,7 +772,7 @@ public class BrowserActivity extends AppCompatActivity {
         head.setPadding(0, 0, 0, dp(8)); lay.addView(head);
 
         final EditText etOut = new EditText(this);
-        etOut.setHint("এখানে জেনারেটেড হুক/আইডি আসবে অথবা {a|b} স্পিনট্যাক্স লেখো...");
+        etOut.setHint("এখানে জেনারেট/অফলাইন বাটন চাপলে স্পিনট্যাক্স লিখবে...");
         etOut.setTextColor(Color.WHITE); etOut.setHintTextColor(Color.parseColor("#94A3B8"));
         etOut.setBackgroundResource(R.drawable.bg_input_dark); etOut.setPadding(dp(10), dp(10), dp(10), dp(10));
         etOut.setMinLines(4); etOut.setTextSize(12f);
@@ -784,70 +801,74 @@ public class BrowserActivity extends AppCompatActivity {
         sv.addView(lay); dlg.show();
     }
 
-    // CUSTOM BOOKMARKLETS / JS SCRIPTS (Add, Edit, Delete, Manual Run — NEVER Auto-Plays!)
-    private void showManualBookmarkletsDialog() {
+    // PROTECTED CUSTOM BOOKMARKLETS INSIDE PROFILE: 1-TAP RUN ONLY! NO DELETE OR EDIT HERE!
+    private void showProtectedBookmarkletsDialog() {
         final JSONArray bms = ProfileDatabase.loadBookmarklets(this);
-        String[] names = new String[bms.length() + 1];
+        if (bms.length() == 0) {
+            Toast.makeText(this, "কোনো Bookmarklet সেভ নেই — Settings থেকে যোগ করো!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] names = new String[bms.length()];
         for (int i = 0; i < bms.length(); i++) names[i] = "▶ " + bms.optJSONObject(i).optString("name");
-        names[bms.length()] = "＋ নতুন Custom Bookmarklet / JS অ্যাড করো";
-        new AlertDialog.Builder(this).setTitle("🔖 Custom JS / Bookmarklets (Non-Auto Play)").setItems(names, (d, w) -> {
-            if (w == bms.length()) {
-                LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(10), dp(14), dp(10));
-                final EditText eN = new EditText(this); eN.setHint("স্ক্রিপ্টের নাম");
-                final EditText eC = new EditText(this); eC.setHint("JavaScript / javascript:(...) কোড"); eC.setMinLines(4);
-                lay.addView(eN); lay.addView(eC);
-                new AlertDialog.Builder(this).setTitle("＋ নতুন Custom Script (ম্যানুয়াল)").setView(lay).setPositiveButton("সেভ ✅", (d2, w2) -> {
-                    try {
-                        bms.put(new JSONObject().put("name", eN.getText().toString().trim()).put("code", eC.getText().toString().trim()));
-                        ProfileDatabase.saveBookmarklets(this, bms);
-                        Toast.makeText(this, "✅ সেভ হয়েছে (অটো চলবে না — ট্যাপ করলে চলবে!)", Toast.LENGTH_SHORT).show();
-                    } catch (Exception ignored) {}
-                }).setNegativeButton("বাতিল", null).show();
-            } else {
-                final int idx = w;
-                final JSONObject item = bms.optJSONObject(idx);
-                String[] sub = { "▶ এখনই রান করো", "✏️ এডিট করো", "🗑️ ডিলিট করো" };
-                new AlertDialog.Builder(this).setTitle(item.optString("name")).setItems(sub, (d2, sw) -> {
-                    if (sw == 0) {
-                        String c = item.optString("code", "").trim();
-                        if (c.startsWith("javascript:")) c = c.substring(11);
-                        if (c.contains("__b40Card")) evalCur(loadAsset("x_card_v4.js") + ";" + c);
-                        else evalCur(c);
-                    } else if (sw == 1) {
-                        LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(10), dp(14), dp(10));
-                        final EditText eN = new EditText(this); eN.setText(item.optString("name"));
-                        final EditText eC = new EditText(this); eC.setText(item.optString("code")); eC.setMinLines(4);
-                        lay.addView(eN); lay.addView(eC);
-                        new AlertDialog.Builder(this).setTitle("✏️ এডিট Script").setView(lay).setPositiveButton("সেভ ✅", (d3, w3) -> {
-                            try {
-                                item.put("name", eN.getText().toString().trim()); item.put("code", eC.getText().toString().trim());
-                                bms.put(idx, item); ProfileDatabase.saveBookmarklets(this, bms);
-                            } catch (Exception ignored) {}
-                        }).setNegativeButton("বাতিল", null).show();
-                    } else {
-                        bms.remove(idx); ProfileDatabase.saveBookmarklets(this, bms);
-                        Toast.makeText(this, "🗑️ ডিলিট হয়েছে!", Toast.LENGTH_SHORT).show();
-                    }
-                }).show();
-            }
-        }).setNegativeButton("বন্ধ", null).show();
+        new AlertDialog.Builder(this)
+            .setTitle("🔖 Custom JS / Bookmarklets (Safe Run Mode)")
+            .setItems(names, (d, w) -> {
+                JSONObject item = bms.optJSONObject(w);
+                if (item == null) return;
+                String c = item.optString("code", "").trim();
+                if (c.startsWith("javascript:")) c = c.substring(11);
+                HapticEngine.play(this, HapticEngine.PATTERN_EDIT_SAVE);
+                if (c.contains("__b40Card")) evalCur(loadAsset("x_card_v4.js") + ";" + c);
+                else evalCur(c);
+                Toast.makeText(this, "⚡ রান হয়েছে: " + item.optString("name"), Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("বন্ধ", null)
+            .show();
+    }
+
+    private void showDedupHistoryModal() {
+        final JSONArray hist = HistoryManager.loadHistory(this);
+        if (hist.length() == 0) {
+            Toast.makeText(this, "এখনো কোনো ব্রাউজিং হিস্ট্রি জমা হয়নি!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] rows = new String[hist.length()];
+        for (int i = 0; i < hist.length(); i++) {
+            JSONObject h = hist.optJSONObject(i);
+            rows[i] = "🌐 " + h.optString("title") + "\n   🔗 " + h.optString("url") + " • (" + h.optInt("visits", 1) + "x • " + h.optString("time") + ")";
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("🕒 Deduplicated History (" + hist.length() + " Unique Links)")
+            .setItems(rows, (d, w) -> {
+                JSONObject h = hist.optJSONObject(w);
+                if (h != null) createNewTab(h.optString("title", "History"), h.optString("url"), true);
+            })
+            .setNeutralButton("🗑️ ক্লিয়ার", (d, w) -> {
+                HistoryManager.clearHistory(this);
+                HapticEngine.play(this, HapticEngine.PATTERN_DELETE_WIPE);
+                Toast.makeText(this, "🗑️ হিস্ট্রি ক্লিয়ার হয়েছে!", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("বন্ধ", null)
+            .show();
     }
 
     private void showAntiBotPicker() {
         String[] modes = {
-            "❤️ অটো-লাইক (10/30/50/70/100 + কাস্টম)",
-            "🔥 নিউ অ্যাকাউন্ট গ্রোথ মিক্স (Like+Bookmark+Follow)",
-            "➕ অটো-ফলো (কাস্টম সংখ্যা + হিউম্যান ডিলে)",
-            "🔖 অটো-বুকমার্ক (কাস্টম সংখ্যা)",
-            "🔁 অটো-রিপোস্ট / Retweet",
-            "🧹 আনলাইক ক্লিনার",
-            "🧹 আনফলো ক্লিনার"
+            "⚡ Storm Mix (Like+Bookmark+Follow+RT)",
+            "❤️ Rapid Like (তুফান স্পিড)",
+            "🔖 Rapid Bookmark (তুফান স্পিড)",
+            "➕ Rapid Follow (ফলোয়ার গ্রোথ)",
+            "🔁 Rapid Repost / Retweet",
+            "💬 Auto Smart Reply (Spintax)",
+            "👀 Auto Feed Scroll & Engagement Boost",
+            "🧹 Unfollow / Unlike ক্লিনার"
         };
-        final String[] keys = {"like", "mix", "follow", "bookmark", "retweet", "unlike", "unfollow"};
-        new AlertDialog.Builder(this).setTitle("⚡ X Anti-Bot কাস্টম রানার").setItems(modes, (d, w) -> {
-            String code = loadAsset("x_automator_v4.js") + ";if(window.__b40Auto)window.__b40Auto.open('" + keys[w] + "','" + modes[w].substring(0, Math.min(24, modes[w].length())) + "');";
-            evalCur(code);
-        }).setNegativeButton("বাতিল", null).show();
+        final String[] keys = {"mix", "like", "bookmark", "follow", "retweet", "reply", "scroll", "unfollow"};
+        new AlertDialog.Builder(this).setTitle("⚡ X Storm Automation (তুফান গতি)")
+            .setItems(modes, (d, w) -> {
+                String code = loadAsset("x_automator_v4.js") + ";if(window.__b40Auto)window.__b40Auto.open('" + keys[w] + "','" + modes[w].substring(0, Math.min(24, modes[w].length())) + "');";
+                evalCur(code);
+            }).setNegativeButton("বাতিল", null).show();
     }
 
     private void evalCur(String js) {
@@ -877,10 +898,22 @@ public class BrowserActivity extends AppCompatActivity {
 
     private void minimizeToController() {
         saveSessionSnapshot();
-        ConfigStore.setLastReturnedPid(this, activeLoadedPid); // Remembers exact profile (#9) to scroll & bounce on return!
+        ConfigStore.setLastReturnedProfile(this, activeLoadedPid, "MINIMIZED");
         Intent i = new Intent(this, MainActivity.class);
-        i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);
+    }
+
+    private void stopAndReturnToController() {
+        saveSessionSnapshot();
+        String pid = activeLoadedPid;
+        SlotManager.stopAndGetSlot(this, pid);
+        ConfigStore.setLastReturnedProfile(this, pid, "STOPPED");
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(i);
+        if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask();
+        else finish();
     }
 
     private void triggerDownload(String url, String mime) {
@@ -891,6 +924,7 @@ public class BrowserActivity extends AppCompatActivity {
         }
         WebView cw = curWeb();
         String ua = cw != null ? cw.getSettings().getUserAgentString() : FingerprintMatrixEngine.generateValidatedMobileUA();
+        HapticEngine.play(this, HapticEngine.PATTERN_EDIT_SAVE);
         Toast.makeText(this, CleanDownloader.startCleanDownload(this, url, mime, ua), Toast.LENGTH_LONG).show();
     }
 
@@ -939,13 +973,13 @@ public class BrowserActivity extends AppCompatActivity {
         if (tabs.size() > 1) { closeTab(activeTabIdx); return; }
         long now = System.currentTimeMillis();
         if (now - lastBackMs < 2000) minimizeToController();
-        else { lastBackMs = now; Toast.makeText(this, "◀ আবার Back চাপলে ব্যাকগ্রাউন্ডে মিনিমাইজ হবে (রিফ্রেশ হবে না!)", Toast.LENGTH_SHORT).show(); }
+        else { lastBackMs = now; Toast.makeText(this, "← আবার Back চাপলে কন্ট্রোলারে মিনিমাইজ হবে", Toast.LENGTH_SHORT).show(); }
     }
 
     @Override protected void onPause() { super.onPause(); saveSessionSnapshot(); }
 
     @Override protected void onDestroy() {
-        try { unregisterReceiver(stopReceiver); } catch (Exception ignored) {}
+        if (djAnimator != null) djAnimator.cancel();
         saveSessionSnapshot();
         for (WebView w : tabs) { try { w.destroy(); } catch (Exception ignored) {} }
         tabs.clear();
@@ -956,28 +990,44 @@ public class BrowserActivity extends AppCompatActivity {
     private class B40Bridge {
         @JavascriptInterface public void onUserDetected(String u) {
             if (u == null || u.trim().isEmpty() || !sessionRestored || activeLoadedPid.isEmpty()) return;
-            String clean = u.trim();
-            try {
-                String cur = profile != null ? profile.optString("x_status", "NEW") : "NEW";
-                String nextSt = "SUSPENDED".equals(cur) ? "SUSPENDED" : "LIVE";
-                if (profile != null) { profile.put("x_user", clean); profile.put("x_status", nextSt); }
-                ProfileDatabase.updateProfileFields(getApplicationContext(), activeLoadedPid, new JSONObject().put("x_user", clean).put("x_status", nextSt));
-            } catch (Exception ignored) {}
+            final String clean = u.trim().replace("@", "");
+            final String pidSnap = activeLoadedPid;
+            new Thread(() -> {
+                String liveCheck = AccountCheckerEngine.checkPublicUserSafe(clean);
+                final String nextSt = "SUSPENDED".equals(liveCheck) ? "SUSPENDED" : "LIVE";
+                try {
+                    if (profile != null && pidSnap.equals(profile.optString("id"))) {
+                        profile.put("x_user", clean);
+                        profile.put("x_status", nextSt);
+                    }
+                    ProfileDatabase.updateProfileFields(getApplicationContext(), pidSnap,
+                        new JSONObject().put("x_user", clean).put("x_status", nextSt));
+                } catch (Exception ignored) {}
+            }).start();
         }
         @JavascriptInterface public void onAccountSuspended() {
             if (!sessionRestored || activeLoadedPid.isEmpty()) return;
             try { if (profile != null) profile.put("x_status", "SUSPENDED"); } catch (Exception ignored) {}
             ProfileDatabase.updateProfileField(getApplicationContext(), activeLoadedPid, "x_status", "SUSPENDED");
-            runOnUiThread(() -> Toast.makeText(BrowserActivity.this, "🔴 অ্যাকাউন্ট SUSPENDED/LOCKED ধরা পড়েছে!", Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> {
+                HapticEngine.play(BrowserActivity.this, HapticEngine.PATTERN_SUSPENDED);
+                Toast.makeText(BrowserActivity.this, "⚠️ অ্যাকাউন্ট SUSPENDED/LOCKED ধরা পড়েছে!", Toast.LENGTH_LONG).show();
+            });
         }
         @JavascriptInterface public void awardPoints(int pts, String label) {
             final String msg = DailyPointsEngine.award(getApplicationContext(), pts, label);
-            runOnUiThread(() -> Toast.makeText(BrowserActivity.this, msg, Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> {
+                HapticEngine.play(BrowserActivity.this, HapticEngine.PATTERN_FUNNY);
+                Toast.makeText(BrowserActivity.this, msg, Toast.LENGTH_SHORT).show();
+            });
         }
-        @JavascriptInterface public String getNativeSniffed() {
-            JSONArray a = new JSONArray();
-            for (String u : nativeSniffedMp4) a.put(u);
-            return a.toString();
+        @JavascriptInterface public void openInNewTab(String u) {
+            if (u != null && u.startsWith("http")) {
+                runOnUiThread(() -> {
+                    HapticEngine.play(BrowserActivity.this, HapticEngine.PATTERN_TAP);
+                    createNewTab("Media", u, true);
+                });
+            }
         }
         @JavascriptInterface public void downloadUrl(String u) {
             if (u != null && u.startsWith("http")) runOnUiThread(() -> triggerDownload(u, "video/mp4"));

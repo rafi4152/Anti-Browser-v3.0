@@ -1,7 +1,6 @@
 (function() {
   if (window.__b40Sniff) return;
   const mp4Map = new Map();
-  const globalMp4Pool = new Set();
 
   function isMp4(u) {
     if (!u || typeof u !== "string" || !u.startsWith("http")) return false;
@@ -9,7 +8,15 @@
     if (l.includes(".m4s") || l.includes(".m3u8") || l.includes(".ts") || l.includes(".mpd") || l.includes("init.mp4") || l.includes("mp4a") || l.includes("byterange")) return false;
     return l.includes(".mp4") || l.includes(".webm");
   }
-  function score(u) { const m = u.match(/\/(\d+)x(\d+)\//); return m ? parseInt(m[1], 10) * parseInt(m[2], 10) : 100000; }
+  function isVideoThumb(u) {
+    if (!u || typeof u !== "string") return false;
+    const l = u.toLowerCase();
+    return l.includes("video_thumb") || l.includes("amplify_video") || l.includes("tweet_video");
+  }
+  function score(u) {
+    const m = u.match(/\/(\d+)x(\d+)\//);
+    return m ? parseInt(m[1], 10) * parseInt(m[2], 10) : 100000;
+  }
   function top3(urls) {
     const out = [], seen = new Set();
     [...urls].filter(isMp4).sort((a, b) => score(b) - score(a)).forEach(u => {
@@ -22,20 +29,17 @@
     return [out[0], out[Math.floor(out.length / 2)], out[out.length - 1]];
   }
   function addTid(tid, u) {
-    if (!isMp4(u)) return;
+    if (!isMp4(u) || !tid) return;
     const clean = u.replace(/\\\//g, "/").trim();
-    globalMp4Pool.add(clean);
-    if (tid) {
-      if (!mp4Map.has(tid)) mp4Map.set(tid, new Set());
-      mp4Map.get(tid).add(clean);
-    }
+    if (!mp4Map.has(tid)) mp4Map.set(tid, new Set());
+    mp4Map.get(tid).add(clean);
   }
-  // Circular-Safe GraphQL / JSON Walker
   function walkJson(node, tid, vis, dep) {
     if (!node || typeof node !== "object" || dep > 14 || vis.has(node)) return;
     vis.add(node);
     if (Array.isArray(node)) { node.forEach(x => walkJson(x, tid, vis, dep + 1)); return; }
-    const nextTid = (typeof node.rest_id === "string" && /^\d{15,22}$/.test(node.rest_id)) ? node.rest_id : tid;
+    const nextTid = (typeof node.rest_id === "string" && /^\d{15,22}$/.test(node.rest_id)) ? node.rest_id :
+                    (typeof node.id_str === "string" && /^\d{15,22}$/.test(node.id_str)) ? node.id_str : tid;
     if (node.video_info && Array.isArray(node.video_info.variants)) {
       node.video_info.variants.forEach(v => { if (v && v.url) addTid(nextTid, v.url); });
     }
@@ -51,13 +55,11 @@
     }
   }
 
-  // Intercept Fetch
   const _of = window.fetch;
   window.fetch = function(u, o) {
-    return _of.call(this, u, o).then(r => {
+    return _of.apply(this, arguments).then(r => {
       try {
         const s = typeof u === "string" ? u : (u && u.url ? u.url : "");
-        if (isMp4(s)) addTid("", s);
         if (s.includes("graphql") || s.includes("Tweet") || s.includes("Timeline") || s.includes("cards") || s.includes("adaptive")) {
           r.clone().json().then(j => walkJson(j, "", new WeakSet(), 0)).catch(() => {});
         }
@@ -66,28 +68,26 @@
     });
   };
 
-  // Intercept XMLHttpRequest
   const _xo = XMLHttpRequest.prototype.open, _xs = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function(m, u) { this.__b40u = u; return _xo.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function() {
     this.addEventListener("load", function() {
       try {
-        if (this.__b40u && isMp4(this.__b40u)) addTid("", this.__b40u);
         if (this.responseText && this.responseText.includes("video.twimg.com")) {
-          (this.responseText.match(/https?:\\?\/\\?\/video\.twimg\.com[^"'\s\\]+\.mp4[^"'\s\\]*/gi) || []).forEach(u => addTid("", u));
+          const j = JSON.parse(this.responseText);
+          walkJson(j, "", new WeakSet(), 0);
         }
       } catch (e) {}
     });
     return _xs.apply(this, arguments);
   };
 
-  // Circular-Safe React 18 Fiber & Video Card Deep Extractor!
-  function extractFromReactFiber(rootEl) {
+  function extractFromScopedFiber(scopeEl) {
     const found = [];
-    if (!rootEl) return found;
+    if (!scopeEl) return found;
     const vis = new WeakSet();
     function walkFiber(obj, dep) {
-      if (!obj || typeof obj !== "object" || dep > 9 || vis.has(obj)) return;
+      if (!obj || typeof obj !== "object" || dep > 14 || vis.has(obj)) return;
       vis.add(obj);
       if (Array.isArray(obj)) {
         for (let i = 0; i < Math.min(obj.length, 25); i++) walkFiber(obj[i], dep + 1);
@@ -111,7 +111,7 @@
         } catch (e) {}
       }
     }
-    const nodes = [rootEl, ...rootEl.querySelectorAll("video,[data-testid='videoPlayer'],[data-testid='card.wrapper'],[data-testid='tweetPhoto'],div")].slice(0, 45);
+    const nodes = [scopeEl, ...scopeEl.querySelectorAll("video,[data-testid='videoPlayer'],[data-testid='card.wrapper'],[data-testid='tweetPhoto'],div")].slice(0, 40);
     for (const el of nodes) {
       for (const k in el) {
         if (k.startsWith("__reactProps") || k.startsWith("__reactFiber")) walkFiber(el[k], 0);
@@ -130,47 +130,44 @@
     return (location.href.match(/\/status\/(\d{15,22})/) || [])[1] || "";
   }
 
-  function collectForArticle(art, vid) {
+  function collectVideoForArticle(art, vid) {
     const arr = [];
+    const scope = art || (vid ? vid.closest("div") : null);
     if (vid && isMp4(vid.currentSrc || vid.src)) arr.push(vid.currentSrc || vid.src);
     if (vid) vid.querySelectorAll("source").forEach(s => { if (isMp4(s.src)) arr.push(s.src); });
     const tid = getTid(art);
     if (tid && mp4Map.has(tid)) mp4Map.get(tid).forEach(u => arr.push(u));
-    extractFromReactFiber(art || document.body).forEach(u => arr.push(u));
-    // Fallback: Performance Resource Timing API + native bridged URLs
-    if (arr.length === 0) {
-      try {
-        performance.getEntriesByType("resource").forEach(e => { if (isMp4(e.name)) arr.push(e.name); });
-      } catch (e) {}
-      globalMp4Pool.forEach(u => arr.push(u));
-      if (window.B40Bridge) {
-        try { JSON.parse(window.B40Bridge.getNativeSniffed() || "[]").forEach(u => arr.push(u)); } catch (e) {}
-      }
-    }
+    if (scope) extractFromScopedFiber(scope).forEach(u => arr.push(u));
     return top3(arr);
   }
 
   function openSheet(items, mediaType) {
     const old = document.getElementById("_b40_dl"); if (old) old.remove();
     const m = document.createElement("div"); m.id = "_b40_dl";
-    m.style.cssText = "position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:2147483647;width:306px;background:#0B1222;color:#F8FAFC;border:1.8px solid #10B981;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
-    m.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><b style="color:#10B981;">📥 Direct Media (' + (mediaType || 'Video/Image') + ')</b><span id="_b40_dx" style="color:#EF4444;font-weight:900;cursor:pointer;padding:2px 6px;">✕</span></div><div id="_b40_db"></div>';
+    m.style.cssText = "position:fixed;left:50%;bottom:68px;transform:translateX(-50%);z-index:2147483647;width:308px;background:#0B1222;color:#F8FAFC;border:1.8px solid #10B981;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
+    m.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><b style="color:#10B981;">📥 Direct Media (' + (mediaType || 'Video') + ')</b><span id="_b40_dx" style="color:#EF4444;font-weight:900;cursor:pointer;padding:2px 6px;">✕</span></div><div id="_b40_db"></div>';
     document.body.appendChild(m);
     document.getElementById("_b40_dx").onclick = () => m.remove();
     const db = document.getElementById("_b40_db");
-    if (!items.length) { db.innerHTML = "<div style='color:#FDA4AF;'>ভিডিওটা ১ সেকেন্ড প্লে করে আবার চেষ্টা করো!</div>"; return; }
-    const tiers = ["🔥 HIGH QUALITY", "⚡ MEDIUM QUALITY", "🪶 LOW QUALITY"];
+    if (!items.length) {
+      db.innerHTML = "<div style='color:#FDA4AF;'>⚠️ এই পোস্টের ভিডিও স্ট্রিম এখনো লোড হয়নি — ভিডিওটি ১ সেকেন্ড প্লে করে আবার চাপো!</div>";
+      return;
+    }
+    const tiers = ["🔥 HIGH HD", "⚡ MEDIUM SD", "📦 LOW SAVER"];
     items.slice(0, 3).forEach((u, i) => {
       const res = (u.match(/\/(\d+x\d+)\//) || [])[1] || "";
       const card = document.createElement("div"); card.style.cssText = "background:#162136;border:1px solid #2C4369;border-radius:10px;padding:8px;margin-bottom:7px;";
-      const lbl = document.createElement("div"); lbl.textContent = tiers[i] + (res ? " [" + res + "]" : "") + " • 🧼 EXIF/Hash Clean";
-      lbl.style.cssText = "font-size:11px;font-weight:700;margin-bottom:6px;color:#E2E8F0;";
+      const lbl = document.createElement("div"); lbl.textContent = tiers[i] + (res ? " [" + res + "]" : "") + " • Clean"; lbl.style.cssText = "font-size:11px;font-weight:700;margin-bottom:6px;color:#E2E8F0;";
       const row = document.createElement("div"); row.style.cssText = "display:flex;gap:5px;";
-      const bPl = document.createElement("button"); bPl.textContent = "▶ প্লে"; bPl.style.cssText = "background:#00E5FF;color:#060B16;border:0;border-radius:7px;padding:6px 10px;font-weight:900;font-size:10.5px;";
-      bPl.onclick = () => { window.open(u, "_blank"); m.remove(); };
+      const bPl = document.createElement("button"); bPl.textContent = "▶ নতুন ট্যাব"; bPl.style.cssText = "background:#00E5FF;color:#060B16;border:0;border-radius:7px;padding:6px 9px;font-weight:900;font-size:10.5px;";
+      bPl.onclick = () => {
+        if (window.B40Bridge && window.B40Bridge.openInNewTab) window.B40Bridge.openInNewTab(u);
+        else window.open(u, "_blank");
+        m.remove();
+      };
       const bCp = document.createElement("button"); bCp.textContent = "📋 লিংক"; bCp.style.cssText = "flex:1;background:#F59E0B;color:#060B16;border:0;border-radius:7px;padding:6px;font-weight:900;font-size:10.5px;";
       bCp.onclick = () => { if (window.B40Bridge) window.B40Bridge.copyText("Media URL", u); m.remove(); };
-      const bDl = document.createElement("button"); bDl.textContent = "📥 ডাউনলোড"; bDl.style.cssText = "flex:1;background:#10B981;color:#060B16;border:0;border-radius:7px;padding:6px;font-weight:900;font-size:10.5px;";
+      const bDl = document.createElement("button"); bDl.textContent = "📥 সেভ"; bDl.style.cssText = "flex:1;background:#10B981;color:#060B16;border:0;border-radius:7px;padding:6px;font-weight:900;font-size:10.5px;";
       bDl.onclick = () => { if (window.B40Bridge) window.B40Bridge.downloadUrl(u); m.remove(); };
       row.appendChild(bPl); row.appendChild(bCp); row.appendChild(bDl); card.appendChild(lbl); card.appendChild(row); db.appendChild(card);
     });
@@ -180,37 +177,51 @@
     const cy = window.innerHeight / 2;
     const arts = [...document.querySelectorAll("article")];
     const art = arts.find(a => { const r = a.getBoundingClientRect(); return r.top <= cy && r.bottom >= cy; }) || arts[0];
-    let items = collectForArticle(art, art ? art.querySelector("video") : document.querySelector("video"));
-    let type = "Video";
-    if (!items.length && art) {
-      const im = art.querySelector('img[src*="pbs.twimg.com/media"]');
-      if (im && im.src) {
-        const orig = im.src.replace(/name=[a-z0-9_]+/i, "name=orig");
-        items = [orig, orig.replace("name=orig", "name=large"), orig.replace("name=orig", "name=small")];
-        type = "Image";
-      }
+    if (!art) { openSheet([], "Video"); return; }
+
+    const vid = art.querySelector("video");
+    const hasVideoBox = vid || art.querySelector('[data-testid="videoPlayer"],[data-testid="videoComponent"]');
+    if (hasVideoBox) {
+      const items = collectVideoForArticle(art, vid);
+      openSheet(items, "Video");
+      return;
     }
-    openSheet(items, type);
+
+    const im = art.querySelector('img[src*="pbs.twimg.com/media"]');
+    if (im && im.src && !isVideoThumb(im.src)) {
+      const orig = im.src.replace(/name=[a-z0-9_]+/i, "name=orig");
+      openSheet([orig, orig.replace("name=orig", "name=large"), orig.replace("name=orig", "name=small")], "Image");
+      return;
+    }
+    openSheet([], "Video");
   }
 
   document.addEventListener("contextmenu", e => {
     const t = e.target; if (!t || !window.B40Bridge) return;
     if (t.closest && t.closest('[data-testid="tweetText"],input,textarea,[role="textbox"],p,h1,h2,h3')) return;
     if (window.getSelection && String(window.getSelection()).trim().length > 0) return;
+
+    const art = t.closest ? t.closest("article") : null;
+    const vBox = t.tagName === "VIDEO" ? t : (t.closest ? t.closest("[data-testid='videoPlayer'],[data-testid='videoComponent'],[data-testid='card.wrapper'],video") : null);
     const isImg = t.tagName === "IMG";
-    const vBox = t.tagName === "VIDEO" ? t : (t.closest ? t.closest("[data-testid='videoPlayer'],[data-testid='card.wrapper'],video") : null);
-    if (!isImg && !vBox) return;
-    let items = [], type = "Video";
-    if (isImg && t.src && t.src.startsWith("http") && !t.src.includes("emoji")) {
-      const orig = t.src.includes("pbs.twimg.com") ? t.src.replace(/name=[a-z0-9_]+/i, "name=orig") : t.src;
-      items = t.src.includes("pbs.twimg.com") ? [orig, orig.replace("name=orig", "name=large"), orig.replace("name=orig", "name=small")] : [orig];
-      type = "Image";
-    } else if (vBox) {
-      items = collectForArticle(t.closest ? t.closest("article") : null, vBox.tagName === "VIDEO" ? vBox : vBox.querySelector("video"));
+    const imgIsVideoPoster = isImg && (isVideoThumb(t.src) || Boolean(vBox));
+
+    if (vBox || imgIsVideoPoster) {
+      const vid = vBox ? (vBox.tagName === "VIDEO" ? vBox : vBox.querySelector("video")) : (art ? art.querySelector("video") : null);
+      const items = collectVideoForArticle(art, vid);
+      if (!items.length) return;
+      e.preventDefault();
+      openSheet(items, "Video");
+      return;
     }
-    if (!items.length) return;
-    e.preventDefault();
-    openSheet(items, type);
+
+    if (isImg && t.src && t.src.startsWith("http") && !t.src.includes("emoji") && !isVideoThumb(t.src)) {
+      e.preventDefault();
+      const orig = t.src.includes("pbs.twimg.com") ? t.src.replace(/name=[a-z0-9_]+/i, "name=orig") : t.src;
+      const items = t.src.includes("pbs.twimg.com") ? [orig, orig.replace("name=orig", "name=large"), orig.replace("name=orig", "name=small")] : [orig];
+      openSheet(items, "Image");
+    }
   }, true);
+
   window.__b40Sniff = { openSheet, scanCurrent };
 })();

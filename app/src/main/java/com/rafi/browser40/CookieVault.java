@@ -49,7 +49,10 @@ public class CookieVault {
                 if ("auth_token".equals(e.getKey())) tok = e.getValue();
                 if ("ct0".equals(e.getKey())) ct0 = e.getValue();
             }
-            out.put("count", map.size()); out.put("authToken", tok); out.put("ct0", ct0); out.put("header", hdr.toString());
+            out.put("count", map.size());
+            out.put("authToken", tok);
+            out.put("ct0", ct0);
+            out.put("header", hdr.toString());
         } catch (Exception ignored) {}
         return out;
     }
@@ -65,7 +68,9 @@ public class CookieVault {
             fos.write(live.toString().getBytes("UTF-8"));
             fos.close();
             if (!tok.isEmpty()) {
-                ProfileDatabase.updateProfileFields(c, pid, new JSONObject().put("auth_token", tok).put("cookies_header", live.optString("header")));
+                ProfileDatabase.updateProfileFields(c, pid, new JSONObject()
+                    .put("auth_token", tok)
+                    .put("cookies_header", live.optString("header")));
             }
         } catch (Exception ignored) {}
     }
@@ -74,30 +79,39 @@ public class CookieVault {
         try { File f = vaultFile(c, pid); if (f.exists()) f.delete(); } catch (Exception ignored) {}
     }
 
-    public static void restoreAsync(final Context c, final String pid, final String fallbackHeader, final Runnable onReady) {
+    public static void restoreAsync(final Context c, final String pid, final String fallbackHeader, final boolean fastReuse, final Runnable onReady) {
         try {
             final CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            String data = (fallbackHeader != null && !fallbackHeader.trim().isEmpty()) ? fallbackHeader.trim() : "";
+            if (data.isEmpty()) {
+                try {
+                    File f = vaultFile(c, pid);
+                    if (f.exists()) {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+                        StringBuilder sb = new StringBuilder(); String l;
+                        while ((l = br.readLine()) != null) sb.append(l);
+                        br.close();
+                        data = new JSONObject(sb.toString()).optString("header", "").trim();
+                    }
+                } catch (Exception ignored) {}
+            }
+            final String finalData = data;
+            if (fastReuse) {
+                if (!finalData.isEmpty()) importToManager(finalData);
+                cm.flush();
+                if (onReady != null) onReady.run();
+                return;
+            }
             WebStorage.getInstance().deleteAllData();
-            cm.removeAllCookies(r1 -> cm.removeSessionCookies(r2 -> {
+            cm.removeAllCookies(r1 -> {
+                if (!finalData.isEmpty()) importToManager(finalData);
                 cm.flush();
-                String data = (fallbackHeader != null && !fallbackHeader.trim().isEmpty()) ? fallbackHeader.trim() : "";
-                if (data.isEmpty()) {
-                    try {
-                        File f = vaultFile(c, pid);
-                        if (f.exists()) {
-                            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-                            StringBuilder sb = new StringBuilder(); String l;
-                            while ((l = br.readLine()) != null) sb.append(l);
-                            br.close();
-                            data = new JSONObject(sb.toString()).optString("header", "").trim();
-                        }
-                    } catch (Exception ignored) {}
-                }
-                if (!data.isEmpty()) importToManager(data);
-                cm.flush();
-                if (onReady != null) new Handler(Looper.getMainLooper()).postDelayed(onReady, 110);
-            }));
-        } catch (Exception e) { if (onReady != null) onReady.run(); }
+                if (onReady != null) new Handler(Looper.getMainLooper()).postDelayed(onReady, 35);
+            });
+        } catch (Exception e) {
+            if (onReady != null) onReady.run();
+        }
     }
 
     public static void importToManager(String rawInput) {

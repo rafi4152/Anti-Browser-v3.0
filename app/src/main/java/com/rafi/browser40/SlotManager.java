@@ -31,9 +31,13 @@ public class SlotManager {
 
     private static synchronized void saveMap(Context c, JSONObject obj) {
         try {
-            FileOutputStream fos = new FileOutputStream(stateFile(c));
+            File f = stateFile(c);
+            File tmp = new File(f.getParentFile(), "slots_state.tmp");
+            FileOutputStream fos = new FileOutputStream(tmp);
             fos.write(obj.toString().getBytes("UTF-8"));
+            fos.flush();
             fos.close();
+            tmp.renameTo(f);
         } catch (Exception ignored) {}
     }
 

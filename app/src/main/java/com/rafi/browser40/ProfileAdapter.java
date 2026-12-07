@@ -2,6 +2,7 @@ package com.rafi.browser40;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,14 +41,16 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
     private Set<String> selectedIds;
     private boolean selectMode = false;
     private String highlightPid = "";
+    private String highlightAction = "MINIMIZED";
 
     public ProfileAdapter(Context ctx, Listener listener) {
         this.ctx = ctx;
         this.listener = listener;
     }
 
-    public void setHighlightPid(String pid) {
+    public void setHighlightPid(String pid, String action) {
         this.highlightPid = pid == null ? "" : pid;
+        this.highlightAction = action == null ? "MINIMIZED" : action;
     }
 
     public int indexOfPid(String pid) {
@@ -67,18 +70,19 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
     }
 
     private void bounce(View v) {
+        HapticEngine.play(ctx, v, HapticEngine.PATTERN_TAP);
         if (!ConfigStore.isBounceAnim(ctx) || v == null) return;
-        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(55).withLayer().withEndAction(() ->
+        v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55).withLayer().withEndAction(() ->
             v.animate().scaleX(1f).scaleY(1f).setDuration(80).withLayer().start()
         ).start();
     }
 
     private void pulseReturnedCard(final View v) {
         if (v == null) return;
-        v.animate().scaleX(1.04f).scaleY(1.04f).translationY(-8f).setDuration(140).withLayer().withEndAction(() ->
-            v.animate().scaleX(0.98f).scaleY(0.98f).translationY(0f).setDuration(120).withLayer().withEndAction(() ->
-                v.animate().scaleX(1.03f).scaleY(1.03f).translationY(-5f).setDuration(120).withLayer().withEndAction(() ->
-                    v.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(120).withLayer().start()
+        v.animate().scaleX(1.05f).scaleY(1.05f).translationY(-10f).translationX(12f).setDuration(140).withLayer().withEndAction(() ->
+            v.animate().scaleX(0.98f).scaleY(0.98f).translationY(0f).translationX(-12f).setDuration(120).withLayer().withEndAction(() ->
+                v.animate().scaleX(1.04f).scaleY(1.04f).translationY(-6f).translationX(8f).setDuration(120).withLayer().withEndAction(() ->
+                    v.animate().scaleX(1f).scaleY(1f).translationY(0f).translationX(0f).setDuration(130).withLayer().start()
                 ).start()
             ).start()
         ).start();
@@ -106,10 +110,15 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         final boolean isBanned = "SUSPENDED".equals(st) || "DEAD".equals(st);
         final boolean isHighlighted = !highlightPid.isEmpty() && highlightPid.equals(pid);
 
+        ThemeMorphEngine.ThemeSpec th = ThemeMorphEngine.getActiveTheme(ctx);
+        Typeface tf = ThemeMorphEngine.getFontTypeface(ConfigStore.getFontIndex(ctx));
+        float density = ctx.getResources().getDisplayMetrics().density;
+
         if (isHighlighted) {
             h.cardRoot.setBackgroundResource(R.drawable.bg_card_highlight);
             h.tvName.setTextColor(Color.parseColor("#00E5FF"));
-            h.tvStatus.setText("📍 RETURNED HERE • " + ("LIVE".equals(st) ? "LIVE" : st) + (user.isEmpty() ? "" : (" • @" + user)));
+            String tag = "STOPPED".equals(highlightAction) ? "⏹ STOPPED HERE" : "📍 RETURNED HERE";
+            h.tvStatus.setText(tag + " • " + ("LIVE".equals(st) ? "LIVE" : st) + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor(Color.parseColor("#00FF9D"));
             h.tvMeta.setTextColor(Color.WHITE);
             h.tvToken.setTextColor(Color.parseColor("#FDE68A"));
@@ -120,7 +129,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         } else if (isBanned) {
             h.cardRoot.setBackgroundResource(R.drawable.bg_card_banned);
             h.tvName.setTextColor(Color.parseColor("#FFE4E6"));
-            h.tvStatus.setText("● BANNED / SUSPENDED" + (user.isEmpty() ? "" : (" • @" + user)));
+            h.tvStatus.setText("✕ BANNED / SUSPENDED" + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor(Color.parseColor("#FECACA"));
             h.tvMeta.setTextColor(Color.parseColor("#FCA5A5"));
             h.tvToken.setTextColor(Color.parseColor("#FFE4E6"));
@@ -135,18 +144,30 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.tvToken.setTextColor(Color.parseColor("#FDE68A"));
             h.tvTimestamps.setTextColor(Color.parseColor("#94A3B8"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_primary);
+        } else if (th.isLight) {
+            h.cardRoot.setBackground(ThemeMorphEngine.make3DCard(th.cardTop, th.cardBot, th.accent1, 16, density));
+            h.tvName.setTextColor(th.txtPrimary);
+            h.tvStatus.setText(("LIVE".equals(st) ? "● LIVE" : "● READY") + (user.isEmpty() ? "" : (" • @" + user)));
+            h.tvStatus.setTextColor("LIVE".equals(st) ? Color.parseColor("#059669") : th.accent1);
+            h.tvMeta.setTextColor(th.txtSecondary);
+            h.tvToken.setTextColor(Color.parseColor("#B45309"));
+            h.tvTimestamps.setTextColor(th.txtSecondary);
+            h.ivStatus.setBackgroundResource(R.drawable.bg_btn_cyan);
         } else {
             h.cardRoot.setBackgroundResource(JEWEL_BGS[position % JEWEL_BGS.length]);
             h.tvName.setTextColor(Color.WHITE);
             h.tvStatus.setText(("LIVE".equals(st) ? "● LIVE" : "● READY") + (user.isEmpty() ? "" : (" • @" + user)));
-            h.tvStatus.setTextColor(Color.parseColor("LIVE".equals(st) ? "#34D399" : "#00E5FF"));
+            h.tvStatus.setTextColor("LIVE".equals(st) ? Color.parseColor("#34D399") : Color.parseColor("#00E5FF"));
             h.tvMeta.setTextColor(Color.parseColor("#CBD5E1"));
             h.tvToken.setTextColor(Color.parseColor("#F59E0B"));
             h.tvTimestamps.setTextColor(Color.parseColor("#94A3B8"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_surface);
         }
 
-        h.tvName.setText((p.optBoolean("pinned", false) ? "📌 " : "") + name);
+        h.tvName.setTypeface(tf, Typeface.BOLD);
+        h.btnCardVault.setTypeface(tf, Typeface.BOLD);
+
+        h.tvName.setText((p.optBoolean("pinned", false) ? "📌 " : "") + "#" + p.optInt("serial", position + 1) + " • " + name);
         h.tvMeta.setText(dev + " • Chrome " + chr + " • " + p.optString("folder", "X Main"));
         String shortTok = tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 14 ? tok.substring(0, 14) + "..." : tok));
         h.tvToken.setText(shortTok);
@@ -176,9 +197,9 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.btnLaunch.setOnClickListener(v -> { bounce(v); listener.onLaunch(p); });
         }
 
-        h.btnVault.setOnClickListener(v -> { bounce(v); listener.onVault(p); });
+        h.btnCardVault.setOnClickListener(v -> { bounce(v); listener.onVault(p); });
         h.btnMore.setOnClickListener(v -> { bounce(v); listener.onMore(p); });
-        h.cardRoot.setOnLongClickListener(v -> { listener.onLongPress(pid); return true; });
+        h.cardRoot.setOnLongClickListener(v -> { HapticEngine.play(ctx, v, HapticEngine.PATTERN_EDIT_SAVE); listener.onLongPress(pid); return true; });
     }
 
     @Override
@@ -190,7 +211,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         ImageView ivStatus;
         TextView tvName, tvStatus, tvMeta, tvToken, tvTimestamps;
         ImageButton btnResume, btnLaunch, btnMore;
-        Button btnVault;
+        Button btnCardVault;
 
         VH(@NonNull View v) {
             super(v);
@@ -205,7 +226,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             btnResume = v.findViewById(R.id.btnResume);
             btnLaunch = v.findViewById(R.id.btnLaunch);
             btnMore = v.findViewById(R.id.btnMore);
-            btnVault = v.findViewById(R.id.btnCardVault);
+            btnCardVault = v.findViewById(R.id.btnCardVault);
         }
     }
 }

@@ -11,8 +11,9 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Ultra-Slim 42dp Top Bar -->
+        <!-- Ultra-Slim Top Bar with Grid, Home & Compact Red Stop Slot Button -->
         <LinearLayout
+            android:id="@+id/browserTopBar"
             android:layout_width="match_parent"
             android:layout_height="42dp"
             android:background="@color/bg_bar"
@@ -22,8 +23,8 @@
 
             <ImageButton
                 android:id="@+id/btnBrBack"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="31dp"
+                android:layout_height="31dp"
                 android:background="@drawable/bg_btn_surface"
                 android:contentDescription="Back"
                 android:padding="7dp"
@@ -32,23 +33,23 @@
             <EditText
                 android:id="@+id/etBrUrl"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="31dp"
                 android:layout_marginHorizontal="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_input_dark"
                 android:hint="https://x.com/home"
                 android:imeOptions="actionGo"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="9dp"
                 android:selectAllOnFocus="true"
                 android:singleLine="true"
                 android:textColor="@color/txt_primary"
                 android:textColorHint="@color/txt_secondary"
-                android:textSize="11.8sp" />
+                android:textSize="11.5sp" />
 
             <ImageButton
                 android:id="@+id/btnBrSites"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="31dp"
+                android:layout_height="31dp"
                 android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_purple"
                 android:contentDescription="10 X Sites"
@@ -57,16 +58,27 @@
 
             <ImageButton
                 android:id="@+id/btnBrHome"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="31dp"
+                android:layout_height="31dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_btn_cyan"
                 android:contentDescription="Home"
                 android:padding="7dp"
                 android:src="@drawable/ic_home" />
+
+            <ImageButton
+                android:id="@+id/btnBrStopSlot"
+                android:layout_width="31dp"
+                android:layout_height="31dp"
+                android:background="@drawable/bg_btn_danger"
+                android:contentDescription="Stop &amp; Close Slot"
+                android:padding="8dp"
+                android:src="@drawable/ic_stop" />
         </LinearLayout>
 
         <!-- Compact Multi-Tab Strip -->
         <HorizontalScrollView
+            android:id="@+id/browserTabBarScroll"
             android:layout_width="match_parent"
             android:layout_height="28dp"
             android:background="#080E1B"
@@ -132,7 +144,7 @@
                     android:background="@drawable/bg_btn_surface"
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="3dp"
-                    android:text="◀"
+                    android:text="←"
                     android:textColor="@color/txt_primary"
                     android:textSize="10.5sp" />
 
@@ -193,7 +205,15 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <!-- PERSISTENT CLAMPED GLOBAL FLOATING ORB (Upper-Mid Right, Dimmed 55%) -->
+    <View
+        android:id="@+id/djCornerFrameBrowser"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <!-- PERSISTENT CLAMPED GLOBAL FLOATING ORB -->
     <ImageButton
         android:id="@+id/floatingOrb"
         android:layout_width="48dp"

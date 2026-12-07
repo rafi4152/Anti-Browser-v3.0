@@ -1,4 +1,4 @@
-name: Build Browser 4.0 Pro v1 APK
+name: Build Browser 4.0 Pro v2 APK
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Browser 4.0 Pro v1 APK
+      - name: Build Browser 4.0 Pro v2 APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Prepare Output APK
@@ -35,11 +35,11 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Browser_4.0.apk
           ls -lh Browser_4.0.apk
 
-      - name: Publish Browser 4.0 Pro v1 to GitHub Releases
+      - name: Publish Browser 4.0 Pro v2 to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v4.0-pro-v1-b${{ github.run_number }}" Browser_4.0.apk \
-            --title "Browser 4.0 Pro v1 — X Shield Edition (Build #${{ github.run_number }})" \
-            --notes "Browser 4.0 Pro v1 • Silent Background Slot Stop (Zero Controller Exit) • Scroll Position Memory + Bounce Highlight on Return • GoLogin Pull-to-Refresh • Clean Global Settings Hub (10 Sites Moved Inside Profile Floating Orb) • Full-Featured Multi-Select Cookie Editor • Deep Disk Face Captcha Nuclear Wipe • Circular-Safe Video Card & Boost Sniffer (High/Med/Low Play/Copy/Clean DL) • X Home Sign-In Layout Stabilizer • 120Hz Smoothness • Auto @Username Check • Rich Bulk Settings" \
+          gh release create "v4.0-pro-v2-b${{ github.run_number }}" Browser_4.0.apk \
+            --title "Browser 4.0 Pro v2 — Chameleon 3D & Storm Edition (Build #${{ github.run_number }})" \
+            --notes "Browser 4.0 Pro v2 • 30-Min Auto-Morphing 10 3D/Hacker Themes + 6 Fonts • Storm-Speed Draggable/Minimizable Automation • Scoped Video/Media Sniffer (New Tab Play + Clean DL) • X Bottom Bar Restored • SingleTask MainActivity (Zero Duplicate Profile Tasks) • Exact Scroll Memory + Bounce Return + Top-Right Red Stop Button • Protected Bookmarklets Inside Profile • Bulk Import + Export • Live Banned-Reset Checker • Chrome/GoLogin Deduplicated History • Optional DJ Edge Glow & Firebase Cloud Backup • Multi-Pattern Haptic Vibration" \
             --latest

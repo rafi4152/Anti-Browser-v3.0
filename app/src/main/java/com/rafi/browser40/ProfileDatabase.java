@@ -12,10 +12,12 @@ import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 import java.util.TimeZone;
 
 public class ProfileDatabase {
@@ -32,7 +34,7 @@ public class ProfileDatabase {
         return s.format(new Date());
     }
 
-    public static JSONArray loadArray(File f) {
+    public static synchronized JSONArray loadArray(File f) {
         try {
             if (!f.exists()) return new JSONArray();
             BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
@@ -43,21 +45,57 @@ public class ProfileDatabase {
         } catch (Exception e) { return new JSONArray(); }
     }
 
-    public static void saveArray(File f, JSONArray a) {
+    public static synchronized void saveArray(File f, JSONArray a) {
         try {
-            FileOutputStream fos = new FileOutputStream(f);
+            File tmp = new File(f.getParentFile(), f.getName() + ".tmp");
+            FileOutputStream fos = new FileOutputStream(tmp);
             fos.write(a.toString(2).getBytes("UTF-8"));
+            fos.flush();
             fos.close();
+            tmp.renameTo(f);
         } catch (Exception ignored) {}
     }
 
-    public static JSONArray loadProfiles(Context c) { return loadArray(new File(getDbRoot(c), "profiles.json")); }
-    public static void saveProfiles(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "profiles.json"), a); }
+    // Strictly deduplicated profile loader by ID so duplicate profile cards NEVER appear!
+    public static synchronized JSONArray loadProfiles(Context c) {
+        JSONArray raw = loadArray(new File(getDbRoot(c), "profiles.json"));
+        JSONArray clean = new JSONArray();
+        Set<String> seenIds = new HashSet<>();
+        for (int i = 0; i < raw.length(); i++) {
+            JSONObject o = raw.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id", "").trim();
+            if (id.isEmpty()) {
+                id = "B40_" + System.currentTimeMillis() + "_" + i;
+                try { o.put("id", id); } catch (Exception ignored) {}
+            }
+            if (!seenIds.contains(id)) {
+                seenIds.add(id);
+                clean.put(o);
+            }
+        }
+        return clean;
+    }
 
-    public static JSONArray loadTrash(Context c) { return loadArray(new File(getDbRoot(c), "trash.json")); }
-    public static void saveTrash(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "trash.json"), a); }
+    public static synchronized void saveProfiles(Context c, JSONArray a) {
+        JSONArray clean = new JSONArray();
+        Set<String> seenIds = new HashSet<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id", "");
+            if (!id.isEmpty() && !seenIds.contains(id)) {
+                seenIds.add(id);
+                clean.put(o);
+            }
+        }
+        saveArray(new File(getDbRoot(c), "profiles.json"), clean);
+    }
 
-    public static List<String> loadFolders(Context c) {
+    public static synchronized JSONArray loadTrash(Context c) { return loadArray(new File(getDbRoot(c), "trash.json")); }
+    public static synchronized void saveTrash(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "trash.json"), a); }
+
+    public static synchronized List<String> loadFolders(Context c) {
         List<String> out = new ArrayList<>();
         JSONArray a = loadArray(new File(getDbRoot(c), "folders.json"));
         if (a.length() == 0) {
@@ -73,7 +111,7 @@ public class ProfileDatabase {
         return out;
     }
 
-    public static void saveFolders(Context c, List<String> list) {
+    public static synchronized void saveFolders(Context c, List<String> list) {
         JSONArray a = new JSONArray();
         for (String s : list) if (s != null && !s.trim().isEmpty()) a.put(s.trim());
         saveArray(new File(getDbRoot(c), "folders.json"), a);
@@ -91,7 +129,7 @@ public class ProfileDatabase {
         return new JSONArray();
     }
 
-    public static JSONArray loadBookmarklets(Context c) {
+    public static synchronized JSONArray loadBookmarklets(Context c) {
         File f = new File(getDbRoot(c), "bookmarklets.json");
         JSONArray a = loadArray(f);
         if (a.length() == 0) {
@@ -99,14 +137,14 @@ public class ProfileDatabase {
                 a.put(new JSONObject().put("name", "🎬 X Video Card Post (Highlighted)").put("code", "if(window.__b40Card)window.__b40Card.open();"));
                 a.put(new JSONObject().put("name", "🔑 1-Tap auth_token Login").put("code", "(()=>{let t=prompt('auth_token দাও:');if(!t)return;t=t.replace(/auth_token=/i,'').replace(/;/g,'').trim();document.cookie='auth_token='+t+'; domain=.x.com; path=/; max-age=31536000; Secure';location.href='https://x.com/home';})();"));
                 a.put(new JSONObject().put("name", "🔍 Page Card URI X-Ray").put("code", "(()=>{let m=[...new Set((document.body.innerHTML.match(/card:\\/\\/\\d{15,22}/g)||[]))];alert(m.length?m.join('\\n'):'0 cards found');})();"));
-                a.put(new JSONObject().put("name", "🧹 Hide X Signup / App Banners").put("code", "document.querySelectorAll('[data-testid=\"BottomBar\"],[data-testid=\"sheetDialog\"]').forEach(e=>e.style.display='none');"));
+                a.put(new JSONObject().put("name", "🧹 Hide X Signup Popup").put("code", "document.querySelectorAll('[data-testid=\"sheetDialog\"]').forEach(e=>e.style.display='none');"));
                 saveArray(f, a);
             } catch (Exception ignored) {}
         }
         return a;
     }
 
-    public static void saveBookmarklets(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "bookmarklets.json"), a); }
+    public static synchronized void saveBookmarklets(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "bookmarklets.json"), a); }
 
     public static JSONObject createNewProfile(Context c, int serial, String folder) {
         String id = "B40_" + System.currentTimeMillis() + "_" + serial + "_" + new Random().nextInt(99999);
@@ -139,7 +177,65 @@ public class ProfileDatabase {
         return max + 1;
     }
 
-    public static void updateProfileFields(Context c, String id, JSONObject fields) {
+    public static synchronized int bulkImportRawText(Context c, String rawText, String targetFolder) {
+        if (rawText == null || rawText.trim().isEmpty()) return 0;
+        JSONArray profs = loadProfiles(c);
+        JSONArray trash = loadTrash(c);
+        int serial = getNextSerial(profs, trash);
+        int added = 0;
+        String trimmed = rawText.trim();
+
+        try {
+            if (trimmed.startsWith("[")) {
+                JSONArray arr = new JSONArray(trimmed);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject item = arr.optJSONObject(i);
+                    if (item == null) continue;
+                    if (item.has("name") && item.has("value") && !item.has("auth_token")) {
+                        // Single cookie JSON array -> 1 profile
+                        JSONObject p = createNewProfile(c, serial++, targetFolder);
+                        CredentialParser.applyToProfile(p, CredentialParser.parseLine(trimmed));
+                        profs.put(p);
+                        added++;
+                        break;
+                    } else {
+                        JSONObject p = createNewProfile(c, serial++, targetFolder);
+                        if (!item.optString("name").isEmpty()) p.put("name", item.optString("name"));
+                        if (!item.optString("x_user").isEmpty()) p.put("x_user", item.optString("x_user"));
+                        if (!item.optString("user").isEmpty()) p.put("x_user", item.optString("user"));
+                        if (!item.optString("x_pass").isEmpty()) p.put("x_pass", item.optString("x_pass"));
+                        if (!item.optString("pass").isEmpty()) p.put("x_pass", item.optString("pass"));
+                        if (!item.optString("x_email").isEmpty()) p.put("x_email", item.optString("x_email"));
+                        if (!item.optString("auth_token").isEmpty()) {
+                            p.put("auth_token", item.optString("auth_token"));
+                            p.put("cookies_header", "auth_token=" + item.optString("auth_token") + ";");
+                        }
+                        if (!item.optString("cookies_header").isEmpty()) p.put("cookies_header", item.optString("cookies_header"));
+                        if (!item.optString("cookies").isEmpty()) p.put("cookies_header", item.optString("cookies"));
+                        if (!item.optString("note").isEmpty()) p.put("note", item.optString("note"));
+                        profs.put(p);
+                        added++;
+                    }
+                }
+            } else {
+                for (String line : trimmed.split("\r?\n")) {
+                    String ln = line.trim();
+                    if (ln.isEmpty() || ln.startsWith("#")) continue;
+                    CredentialParser.Parsed parsed = CredentialParser.parseLine(ln);
+                    if (parsed.user.isEmpty() && parsed.authToken.isEmpty() && parsed.cookieHeader.isEmpty()) continue;
+                    JSONObject p = createNewProfile(c, serial++, targetFolder);
+                    CredentialParser.applyToProfile(p, parsed);
+                    if (!parsed.user.isEmpty()) p.put("name", "@" + parsed.user);
+                    profs.put(p);
+                    added++;
+                }
+            }
+            if (added > 0) saveProfiles(c, profs);
+        } catch (Exception ignored) {}
+        return added;
+    }
+
+    public static synchronized void updateProfileFields(Context c, String id, JSONObject fields) {
         if (id == null || id.isEmpty() || fields == null) return;
         try {
             JSONArray a = loadProfiles(c);
@@ -171,31 +267,38 @@ public class ProfileDatabase {
             String u = o.optString("x_user", ""), pw = o.optString("x_pass", ""), tok = o.optString("auth_token", "");
             String hdr = o.optString("cookies_header", "");
             if ("TOKEN".equals(fmt)) {
-                if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
+                if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";
+");
             } else if ("RAW_TOKEN".equals(fmt)) {
-                if (!tok.isEmpty()) sb.append(tok).append("\n");
+                if (!tok.isEmpty()) sb.append(tok).append("
+");
             } else if ("COOKIE_HEADER".equals(fmt)) {
-                if (!hdr.isEmpty()) sb.append(hdr).append("\n");
-                else if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
+                if (!hdr.isEmpty()) sb.append(hdr).append("
+");
+                else if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";
+");
             } else {
-                if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("\n");
+                if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("
+");
             }
         }
         return sb.toString().trim();
     }
 
     public static File exportCsvToDownloads(Context c, List<JSONObject> list) throws Exception {
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser40_Exports");
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser_4.0_Exports");
         if (!dir.exists()) dir.mkdirs();
         File out = new File(dir, "Browser40_Profiles_" + System.currentTimeMillis() + ".csv");
-        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,CookiesHeader,Created,LastRun,Device\n");
+        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,CookiesHeader,Created,LastRun,Device
+");
         for (JSONObject o : list) {
             sb.append(esc(o.optString("name"))).append(",").append(esc(o.optString("folder"))).append(",")
               .append(esc(o.optString("x_status"))).append(",").append(esc(o.optString("x_user"))).append(",")
               .append(esc(o.optString("x_pass"))).append(",").append(esc(o.optString("x_email"))).append(",")
               .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("cookies_header"))).append(",")
               .append(esc(o.optString("created_at"))).append(",").append(esc(o.optString("last_opened"))).append(",")
-              .append(esc(o.optString("device_name"))).append("\n");
+              .append(esc(o.optString("device_name"))).append("
+");
         }
         FileOutputStream fos = new FileOutputStream(out);
         fos.write(sb.toString().getBytes("UTF-8"));
@@ -203,5 +306,6 @@ public class ProfileDatabase {
         return out;
     }
 
-    private static String esc(String s) { return s == null ? "\"\"" : "\"" + s.replace("\"", "\"\"").replace("\n", " ") + "\""; }
+    private static String esc(String s) { return s == null ? """" : """ + s.replace(""", """").replace("
+", " ") + """; }
 }

@@ -8,8 +8,8 @@ android {
         applicationId "com.rafi.browser40"
         minSdk 24
         targetSdk 34
-        versionCode 420
-        versionName "4.0-Pro-v1"
+        versionCode 430
+        versionName "4.0-Pro-v2"
     }
 
     buildTypes {

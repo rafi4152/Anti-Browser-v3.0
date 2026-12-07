@@ -5,6 +5,8 @@ import android.content.ClipData;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -13,7 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,7 +26,8 @@ public class CookieEditorDialog {
     private static void copyClip(Context c, String lbl, String val) {
         if (val == null || val.trim().isEmpty()) { Toast.makeText(c, lbl + " খালি!", Toast.LENGTH_SHORT).show(); return; }
         ((android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(lbl, val));
-        Toast.makeText(c, "📋 " + lbl + " কপি হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        HapticEngine.play(c, HapticEngine.PATTERN_TAP);
+        Toast.makeText(c, "📋 " + lbl + " কপি হয়েছে ✓", Toast.LENGTH_SHORT).show();
     }
 
     public static void show(final Context ctx, final JSONObject profile, final boolean inBrowserLive, final Runnable onSavedAndReload) {
@@ -43,7 +45,6 @@ public class CookieEditorDialog {
         final String curTok = !live.optString("authToken").isEmpty() ? live.optString("authToken") : profile.optString("auth_token", "");
         if (hdr.isEmpty() && !curTok.isEmpty()) hdr = "auth_token=" + curTok + ";";
 
-        // Parse individual cookies into editable map
         final LinkedHashMap<String, String> cookieMap = new LinkedHashMap<>();
         if (!hdr.isEmpty()) {
             for (String part : hdr.split("[;\n]+")) {
@@ -64,12 +65,12 @@ public class CookieEditorDialog {
         final AlertDialog dlg = new AlertDialog.Builder(ctx).setView(sv).create();
 
         TextView head = new TextView(ctx);
-        head.setText("🍪 Full-Featured Cookie & Vault Editor • " + profile.optString("name"));
+        head.setText("🍪 Cookie & Vault Editor • " + profile.optString("name"));
         head.setTextColor(Color.parseColor("#00E5FF")); head.setTextSize(14f); head.setTypeface(null, Typeface.BOLD);
         head.setPadding(0, 0, 0, dp(ctx, 8));
         lay.addView(head);
 
-        // 1. MULTI-SELECT CHECKBOXES FOR BATCH COPY!
+        // Multi-Select Checkboxes
         LinearLayout selBox = new LinearLayout(ctx); selBox.setOrientation(LinearLayout.VERTICAL);
         selBox.setBackgroundResource(R.drawable.bg_card_cyan); selBox.setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8));
         LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -96,16 +97,16 @@ public class CookieEditorDialog {
 
         final EditText eSmart = mkInput(ctx, "⚡ কুইক পেস্ট (user:pass:token / Full Cookie Header / JSON)", "");
         final EditText eU = mkInput(ctx, "👤 Username", curUser);
-        final EditText eP = mkInput(ctx, "🔐 Password", curPass);
+        final EditText eP = mkInput(ctx, "🔑 Password", curPass);
         final EditText eEm = mkInput(ctx, "📧 Email", curEmail);
-        final EditText eT = mkInput(ctx, "🔑 auth_token", curTok);
+        final EditText eT = mkInput(ctx, "🎟 auth_token", curTok);
         final EditText eCt0 = mkInput(ctx, "🛡️ ct0 (CSRF Token)", cookieMap.containsKey("ct0") ? cookieMap.get("ct0") : "");
         final EditText eRawCookies = mkInput(ctx, "🍪 Full Cookie Header (name=val; name2=val2;)", hdr);
         eRawCookies.setMinLines(3);
         final EditText eNt = mkInput(ctx, "📝 নোট / 2FA ব্যাকআপ", curNote);
 
         Button bCopySel = new Button(ctx);
-        bCopySel.setText("📋 সিলেক্টেড ডাটা কপি করো (Multi-Select Copy)");
+        bCopySel.setText("📋 সিলেক্ট করা ডাটা কপি করো (Multi-Select Copy)");
         bCopySel.setTextColor(Color.parseColor("#060B16")); bCopySel.setAllCaps(false); bCopySel.setTextSize(11.5f); bCopySel.setTypeface(null, Typeface.BOLD);
         bCopySel.setBackgroundResource(R.drawable.bg_btn_primary);
         bCopySel.setOnClickListener(v -> {
@@ -134,26 +135,53 @@ public class CookieEditorDialog {
         selBox.addView(bCopySel);
         lay.addView(selBox);
 
-        // Quick 1-Tap Individual Copy Row
+        // Quick 1-Tap Copy + Instant Live Status Check Row
         LinearLayout qRow = new LinearLayout(ctx); qRow.setOrientation(LinearLayout.HORIZONTAL); qRow.setPadding(0, 0, 0, dp(ctx, 8));
         qRow.addView(miniBtn(ctx, "📋 User", v -> copyClip(ctx, "Username", eU.getText().toString().trim())));
         qRow.addView(miniBtn(ctx, "📋 Pass", v -> copyClip(ctx, "Password", eP.getText().toString().trim())));
         qRow.addView(miniBtn(ctx, "📋 Token", v -> copyClip(ctx, "auth_token", eT.getText().toString().trim())));
-        qRow.addView(miniBtn(ctx, "📋 Cookies", v -> copyClip(ctx, "Full Cookies", eRawCookies.getText().toString().trim())));
+        qRow.addView(miniBtn(ctx, "⚡ Check Live", v -> {
+            final String uCheck = eU.getText().toString().trim();
+            final String tCheck = eT.getText().toString().trim();
+            HapticEngine.play(ctx, HapticEngine.PATTERN_TAP);
+            Toast.makeText(ctx, "🔍 লাইভ স্ট্যাটাস চেক হচ্ছে...", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                AccountCheckerEngine.Result res = AccountCheckerEngine.checkSingleTokenSafe(tCheck, uCheck);
+                try {
+                    JSONObject upd = new JSONObject().put("x_status", res.status);
+                    if (!res.username.isEmpty()) {
+                        upd.put("x_user", res.username);
+                        profile.put("x_user", res.username);
+                    }
+                    profile.put("x_status", res.status);
+                    ProfileDatabase.updateProfileFields(ctx, pid, upd);
+                } catch (Exception ignored) {}
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    if ("LIVE".equals(res.status)) {
+                        HapticEngine.play(ctx, HapticEngine.PATTERN_EDIT_SAVE);
+                        Toast.makeText(ctx, "✅ LIVE! @" + res.username + " একদম ফ্রেশ!", Toast.LENGTH_LONG).show();
+                    } else if ("SUSPENDED".equals(res.status)) {
+                        HapticEngine.play(ctx, HapticEngine.PATTERN_SUSPENDED);
+                        Toast.makeText(ctx, "🚫 SUSPENDED / DEAD!", Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(ctx, "⚠️ চেক সম্পন্ন: " + res.status, Toast.LENGTH_SHORT).show();
+                    }
+                    if (onSavedAndReload != null) onSavedAndReload.run();
+                });
+            }).start();
+        }));
         lay.addView(qRow);
 
         lay.addView(eSmart); lay.addView(eU); lay.addView(eP); lay.addView(eEm); lay.addView(eT); lay.addView(eCt0); lay.addView(eRawCookies); lay.addView(eNt);
 
-        // Individual Cookie Keys Inspector & Adder
         TextView tKeys = new TextView(ctx);
         tKeys.setText("🔍 সংরক্ষিত কুকি কী (" + cookieMap.size() + "টি): " + (cookieMap.isEmpty() ? "খালি" : String.join(", ", cookieMap.keySet())));
         tKeys.setTextColor(Color.parseColor("#94A3B8")); tKeys.setTextSize(10.5f); tKeys.setPadding(0, 0, 0, dp(ctx, 8));
         lay.addView(tKeys);
 
-        // Save / Export JSON / Close Buttons
         LinearLayout actRow = new LinearLayout(ctx); actRow.setOrientation(LinearLayout.HORIZONTAL);
         Button bSave = new Button(ctx);
-        bSave.setText(inBrowserLive ? "💾 সেভ ও X রিলোড 🚀" : "💾 সেভ করো ✅");
+        bSave.setText(inBrowserLive ? "💾 সেভ ও X রিলোড! 🚀" : "💾 সেভ করো ✓");
         bSave.setTextColor(Color.parseColor("#060B16")); bSave.setAllCaps(false); bSave.setTextSize(12f); bSave.setTypeface(null, Typeface.BOLD);
         bSave.setBackgroundResource(R.drawable.bg_btn_primary);
         bSave.setLayoutParams(new LinearLayout.LayoutParams(0, dp(ctx, 40), 1f));
@@ -178,8 +206,13 @@ public class CookieEditorDialog {
                     profile.put("cookies_header", rawC.trim());
                 }
                 profile.put("note", eNt.getText().toString().trim());
+                // Reset old SUSPENDED lock when user saves updated credentials/cookies!
+                if ("SUSPENDED".equals(profile.optString("x_status"))) {
+                    profile.put("x_status", "NEW");
+                }
                 CookieVault.clearVault(ctx, pid);
                 ProfileDatabase.updateProfileFields(ctx, pid, profile);
+                HapticEngine.play(ctx, HapticEngine.PATTERN_EDIT_SAVE);
                 dlg.dismiss();
                 if (onSavedAndReload != null) onSavedAndReload.run();
             } catch (Exception ignored) {}

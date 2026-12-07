@@ -6,7 +6,7 @@
   JSON.stringify = function(x) {
     if (armed && cardUri && x && x.variables && "tweet_text" in x.variables) {
       x.variables.card_uri = cardUri; armed = false;
-      const s = document.getElementById("_b40c_st"); if (s) s.textContent = "✅ HOOKED: " + cardUri;
+      const s = document.getElementById("_b40c_st"); if (s) s.textContent = "✓ HOOKED: " + cardUri;
       if (window.B40Bridge) window.B40Bridge.awardPoints(30, "X Video Card Post");
     }
     return origStr.apply(this, arguments);
@@ -39,10 +39,10 @@
     let b = document.getElementById("_b40c_box");
     if (!b) {
       b = document.createElement("div"); b.id = "_b40c_box";
-      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:290px;background:linear-gradient(145deg,#2E1065,#0B1222);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
+      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:292px;background:linear-gradient(145deg,#2E1065,#0B1222);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
       b.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-          <b style="color:#00E5FF;font-size:13px;">🎬 X Video Card Post (Highlighted)</b>
+          <b style="color:#00E5FF;font-size:13px;">🎬 X Video Card Post</b>
           <span id="_b40c_x" style="color:#EF4444;font-weight:900;cursor:pointer;padding:2px 7px;">✕</span>
         </div>
         <div style="display:flex;gap:5px;margin-bottom:6px;">
@@ -52,18 +52,18 @@
         <textarea id="_b40c_cap" placeholder="ক্যাপশন ({Watch|Full} clip 🔥)" style="width:100%;box-sizing:border-box;height:54px;background:#111A2E;color:#fff;border:1px solid #263B59;border-radius:8px;padding:6px;margin-bottom:6px;font-size:11.5px;"></textarea>
         <label style="display:block;margin-bottom:7px;color:#CBD5E1;font-size:11px;"><input type="checkbox" id="_b40c_pin"> পোস্টের পর অটো-পিন (Auto Pin)</label>
         <button id="_b40c_go" style="width:100%;background:linear-gradient(135deg,#10B981,#00E5FF);color:#060B16;border:0;border-radius:9px;padding:9px;font-weight:900;">🚀 AUTO CARD POST</button>
-        <div id="_b40c_st" style="color:#F59E0B;font-size:10.5px;margin-top:6px;text-align:center;">XRay চেপে card:// ধরো বা পেস্ট করো</div>
+        <div id="_b40c_st" style="color:#F59E0B;font-size:10.5px;margin-top:6px;text-align:center;">XRay চেপে card:// ধরে পোস্ট করো</div>
       `;
       document.body.appendChild(b);
       document.getElementById("_b40c_x").onclick = () => b.style.display = "none";
       document.getElementById("_b40c_scan").onclick = () => {
         const m = scanCard();
-        if (m) { cardUri = m; document.getElementById("_b40c_uri").value = m; document.getElementById("_b40c_st").textContent = "✅ পাওয়া গেছে: " + m; }
+        if (m) { cardUri = m; document.getElementById("_b40c_uri").value = m; document.getElementById("_b40c_st").textContent = "✓ পাওয়া গেছে: " + m; }
         else document.getElementById("_b40c_st").textContent = "⚠️ পেজে card:// পাওয়া যায়নি";
       };
       document.getElementById("_b40c_go").onclick = () => {
         cardUri = document.getElementById("_b40c_uri").value.trim();
-        if (!R.test(cardUri)) { document.getElementById("_b40c_st").textContent = "❌ সঠিক card:// URI দাও!"; return; }
+        if (!R.test(cardUri)) { document.getElementById("_b40c_st").textContent = "✕ সঠিক card:// URI দাও!"; return; }
         let cap = document.getElementById("_b40c_cap").value.replace(/\{([^{}]+)\}/g, (_, g) => { const p = g.split("|"); return p[Math.floor(Math.random() * p.length)]; });
         armed = true; autoPin = document.getElementById("_b40c_pin").checked;
         b.style.display = "none";
