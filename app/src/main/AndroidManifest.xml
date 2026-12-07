@@ -1,34 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <queries>
+        <package android:name="org.cromite.cromite" />
+        <package android:name="org.cromite.webview" />
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
-        android:name=".AntiBrsrApp"
+        android:name=".Browser40App"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
-        android:icon="@drawable/ic_antibrsr30"
-        android:label="Anti Brsr 3.0"
+        android:icon="@drawable/ic_browser40_logo"
+        android:label="Browser 4.0"
         android:supportsRtl="true"
-        android:theme="@style/AntiBrsr30Theme"
+        android:theme="@style/Browser40Theme"
         android:usesCleartextTraffic="true">
 
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -37,86 +46,103 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".BrowserActivity" android:exported="false" android:launchMode="singleTop"
+        <activity
+            android:name=".BrowserActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
-        <activity android:name=".BrowserSlot1Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot1Activity"
+            android:exported="false"
             android:process=":slot1"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot1"
+            android:taskAffinity="com.rafi.browser40.slot1"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot2Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot2Activity"
+            android:exported="false"
             android:process=":slot2"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot2"
+            android:taskAffinity="com.rafi.browser40.slot2"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot3Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot3Activity"
+            android:exported="false"
             android:process=":slot3"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot3"
+            android:taskAffinity="com.rafi.browser40.slot3"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot4Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot4Activity"
+            android:exported="false"
             android:process=":slot4"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot4"
+            android:taskAffinity="com.rafi.browser40.slot4"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot5Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot5Activity"
+            android:exported="false"
             android:process=":slot5"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot5"
+            android:taskAffinity="com.rafi.browser40.slot5"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot6Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot6Activity"
+            android:exported="false"
             android:process=":slot6"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot6"
+            android:taskAffinity="com.rafi.browser40.slot6"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot7Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot7Activity"
+            android:exported="false"
             android:process=":slot7"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot7"
+            android:taskAffinity="com.rafi.browser40.slot7"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot8Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot8Activity"
+            android:exported="false"
             android:process=":slot8"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot8"
+            android:taskAffinity="com.rafi.browser40.slot8"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot9Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot9Activity"
+            android:exported="false"
             android:process=":slot9"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot9"
+            android:taskAffinity="com.rafi.browser40.slot9"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".BrowserSlot10Activity" android:exported="false"
+        <activity
+            android:name=".BrowserSlot10Activity"
+            android:exported="false"
             android:process=":slot10"
             android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.slot10"
+            android:taskAffinity="com.rafi.browser40.slot10"
             android:autoRemoveFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
-        <activity android:name=".AiWebActivity" android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.rafi.antibrsr.aistudio"
-            android:process=":ai_studio"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

@@ -1,0 +1,45 @@
+name: Build Browser 4.0 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Browser 4.0 Debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare Output APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Browser_4.0.apk
+          ls -lh Browser_4.0.apk
+
+      - name: Publish Browser 4.0 to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v4.0-b${{ github.run_number }}" Browser_4.0.apk \
+            --title "Browser 4.0 — X Shield Pro (Build #${{ github.run_number }})" \
+            --notes "Browser 4.0 • Industry-Grade Material 3 XML UI • 10 Isolated Multi-Process Slots (:slot1..:slot10) • Dual Multi-View (2 Profiles on 1 Screen) • Cromite C++ Bridge + Hardened Chromium • 100M+ Self-Validated Real Hardware Matrix • user:pass:authtoken Bulk Engine • Clamped Floating Controller (Light & Opacity) • 3,000+ Bengali Motivation Vault • MT Manager Moddable Assets" \
+            --latest

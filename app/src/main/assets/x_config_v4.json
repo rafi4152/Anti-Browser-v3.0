@@ -1,0 +1,68 @@
+{
+  "app_name": "Browser 4.0",
+  "version": "4.0",
+  "default_zoom_pct": 85,
+  "default_start_url": "https://x.com/home",
+  "default_bookmarks": [
+    {
+      "title": "𝕏 Home",
+      "url": "https://x.com/home"
+    },
+    {
+      "title": "📢 X Ads",
+      "url": "https://ads.x.com/"
+    },
+    {
+      "title": "👤 Profile",
+      "url": "https://x.com/i/profile"
+    },
+    {
+      "title": "🔎 Explore",
+      "url": "https://x.com/explore"
+    },
+    {
+      "title": "🔔 Notif",
+      "url": "https://x.com/notifications"
+    },
+    {
+      "title": "💬 Messages",
+      "url": "https://x.com/messages"
+    },
+    {
+      "title": "⚙️ Settings",
+      "url": "https://x.com/settings/account"
+    },
+    {
+      "title": "📝 Signup",
+      "url": "https://x.com/i/flow/signup"
+    },
+    {
+      "title": "🔍 PixelScan",
+      "url": "https://pixelscan.net/"
+    },
+    {
+      "title": "🛡️ BrowserScan",
+      "url": "https://www.browserscan.net/"
+    },
+    {
+      "title": "🌐 Iphey",
+      "url": "https://iphey.com/"
+    },
+    {
+      "title": "📧 Mail.tm",
+      "url": "https://mail.tm/en/"
+    },
+    {
+      "title": "📬 TempMail",
+      "url": "https://temp-mail.org/en/"
+    },
+    {
+      "title": "✂️ is.gd",
+      "url": "https://is.gd/"
+    },
+    {
+      "title": "☁️ Catbox",
+      "url": "https://catbox.moe/"
+    }
+  ]
+}

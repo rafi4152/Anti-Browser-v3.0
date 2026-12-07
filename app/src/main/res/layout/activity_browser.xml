@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/browserRootFrame"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_main"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Ultra-Slim 44dp Top URL Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@color/bg_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp">
+
+            <ImageButton
+                android:id="@+id/btnBrBack"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_btn_surface"
+                android:contentDescription="Back"
+                android:padding="8dp"
+                android:src="@drawable/ic_back" />
+
+            <EditText
+                android:id="@+id/etBrUrl"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_marginHorizontal="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_input_dark"
+                android:hint="https://x.com/home"
+                android:imeOptions="actionGo"
+                android:paddingHorizontal="10dp"
+                android:selectAllOnFocus="true"
+                android:singleLine="true"
+                android:textColor="@color/txt_primary"
+                android:textColorHint="@color/txt_secondary"
+                android:textSize="12sp" />
+
+            <ImageButton
+                android:id="@+id/btnBrBookmarks"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_btn_surface"
+                android:contentDescription="Bookmarks"
+                android:padding="8dp"
+                android:src="@drawable/ic_bookmark" />
+
+            <ImageButton
+                android:id="@+id/btnBrHome"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_btn_cyan"
+                android:contentDescription="Home"
+                android:padding="8dp"
+                android:src="@drawable/ic_home" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/brProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:max="100" />
+
+        <!-- DUAL MULTI-VIEW CONTAINER (Profile 1 Top + Optional Profile 2 Bottom) -->
+        <LinearLayout
+            android:id="@+id/dualSplitContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Primary Profile WebView Container -->
+            <FrameLayout
+                android:id="@+id/primaryWebSlot"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Center Dual-View Control Bar (Visible only when Multi-View is ON) -->
+            <LinearLayout
+                android:id="@+id/dualDividerBar"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:background="#0F1D33"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvDualSecondName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="⚡ View 2: Select Profile"
+                    android:textColor="@color/accent_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnDualPick"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_cyan"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
+                    android:text="বদলাও"
+                    android:textColor="#060B16"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnDualReload2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_surface"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
+                    android:text="↻"
+                    android:textColor="@color/txt_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnDualClose"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_btn_danger"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
+                    android:text="✕"
+                    android:textColor="@color/txt_primary"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Secondary Profile WebView Container (Visible only when Multi-View is ON) -->
+            <FrameLayout
+                android:id="@+id/secondaryWebSlot"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Screen Light / Dimmer Overlay (Non-blocking pointer passthrough) -->
+    <View
+        android:id="@+id/dimmerOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:alpha="0.0"
+        android:clickable="false"
+        android:focusable="false" />
+
+    <!-- SINGLE CLAMPED GLOBAL FLOATING ORB (Hard-locked inside screen bounds!) -->
+    <ImageButton
+        android:id="@+id/floatingOrb"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_gravity="end|bottom"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="64dp"
+        android:background="@drawable/bg_floating_orb"
+        android:contentDescription="Controller"
+        android:elevation="12dp"
+        android:padding="12dp"
+        android:src="@drawable/ic_bolt" />
+</FrameLayout>
