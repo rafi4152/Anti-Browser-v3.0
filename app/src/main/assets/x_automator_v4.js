@@ -1,6 +1,33 @@
 (function() {
   if (window.__b40Auto) return;
 
+  // 1. X HOME SIGN-IN BUTTON LAYOUT-SHIFT STABILIZER (Stops Sign-in button jumping/shrinking right before tap!)
+  (function stabilizeXSignIn() {
+    try {
+      if (!location.hostname.includes("x.com") && !location.hostname.includes("twitter.com")) return;
+      if (!document.getElementById("_b40_x_stable")) {
+        const st = document.createElement("style");
+        st.id = "_b40_x_stable";
+        st.textContent = `
+          #credential_picker_container, iframe[src*="accounts.google.com/gsi"], [data-testid="BottomBar"] {
+            display: none !important;
+            height: 0 !important;
+            pointer-events: none !important;
+          }
+          html, body {
+            min-height: 100vh !important;
+            overflow-anchor: none !important;
+          }
+          a[data-testid="loginButton"], a[data-testid="signupButton"] {
+            min-height: 44px !important;
+            transition: none !important;
+          }
+        `;
+        (document.head || document.documentElement).appendChild(st);
+      }
+    } catch (e) {}
+  })();
+
   let running = false, timer = null, done = 0, target = 25, action = "like", keyword = "";
   const seen = new WeakSet();
 
@@ -131,7 +158,6 @@
     document.getElementById("_b40_ttl").textContent = "⚡ " + (title || "X Anti-Bot Runner");
   }
 
-  // Passive Own @Username + Suspended Detector + Smooth Video Preload Helper
   setTimeout(() => {
     try {
       const a = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
@@ -141,7 +167,7 @@
       }
       if (isLockedOrCaptcha() && window.B40Bridge) window.B40Bridge.onAccountSuspended();
     } catch (e) {}
-  }, 2000);
+  }, 1800);
 
   window.__b40Auto = { open, stop };
 })();

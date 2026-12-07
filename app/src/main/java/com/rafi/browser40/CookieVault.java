@@ -42,13 +42,14 @@ public class CookieVault {
                 }
             }
             StringBuilder hdr = new StringBuilder();
-            String tok = "";
+            String tok = "", ct0 = "";
             for (Map.Entry<String, String> e : map.entrySet()) {
                 if (hdr.length() > 0) hdr.append("; ");
                 hdr.append(e.getKey()).append("=").append(e.getValue());
                 if ("auth_token".equals(e.getKey())) tok = e.getValue();
+                if ("ct0".equals(e.getKey())) ct0 = e.getValue();
             }
-            out.put("count", map.size()); out.put("authToken", tok); out.put("header", hdr.toString());
+            out.put("count", map.size()); out.put("authToken", tok); out.put("ct0", ct0); out.put("header", hdr.toString());
         } catch (Exception ignored) {}
         return out;
     }

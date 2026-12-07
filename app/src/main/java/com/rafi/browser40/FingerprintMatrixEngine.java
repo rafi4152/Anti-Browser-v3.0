@@ -14,24 +14,24 @@ public class FingerprintMatrixEngine {
     private static final String[] ANDROID_VERS = { "13", "14", "15" };
 
     private static final String[][] REAL_DEVICES = {
-        {"SM-S938B", "Samsung Galaxy S25 Ultra", "Qualcomm", "Adreno (TM) 830", "8", "12", "412", "915", "3.0"},
-        {"SM-S928B", "Samsung Galaxy S24 Ultra", "Qualcomm", "Adreno (TM) 750", "8", "12", "412", "915", "3.0"},
-        {"SM-S921B", "Samsung Galaxy S24", "ARM", "Xclipse 940", "8", "8", "360", "780", "3.0"},
-        {"SM-A556E", "Samsung Galaxy A55 5G", "ARM", "Xclipse 530", "8", "8", "412", "915", "2.625"},
-        {"SM-A356E", "Samsung Galaxy A35 5G", "ARM", "Mali-G68 MP5", "8", "8", "412", "915", "2.625"},
-        {"Pixel 9 Pro", "Google Pixel 9 Pro", "ARM", "Mali-G715 MC7", "8", "16", "412", "915", "3.0"},
-        {"Pixel 9", "Google Pixel 9", "ARM", "Mali-G715 MC7", "8", "12", "412", "915", "2.625"},
-        {"Pixel 8a", "Google Pixel 8a", "ARM", "Mali-G715", "8", "8", "412", "915", "2.625"},
-        {"24117RN76G", "Redmi Note 14", "ARM", "Mali-G57 MC2", "8", "8", "393", "873", "2.75"},
-        {"24090RA29G", "Redmi Note 14 Pro", "ARM", "Mali-G615 MC2", "8", "8", "393", "873", "2.75"},
-        {"23127PN0CG", "Xiaomi 14", "Qualcomm", "Adreno (TM) 750", "8", "12", "393", "873", "3.0"},
-        {"2311DRK48G", "POCO X6 Pro", "ARM", "Mali-G615 MC6", "8", "12", "393", "873", "2.75"},
-        {"CPH2581", "OnePlus 12", "Qualcomm", "Adreno (TM) 750", "8", "12", "412", "919", "3.0"},
-        {"CPH2609", "OnePlus Nord 4", "Qualcomm", "Adreno (TM) 732", "8", "8", "412", "915", "2.75"},
-        {"RMX3851", "Realme GT 6", "Qualcomm", "Adreno (TM) 735", "8", "12", "412", "915", "2.75"},
-        {"V2348", "Vivo V40 5G", "Qualcomm", "Adreno (TM) 720", "8", "8", "412", "915", "2.75"},
-        {"A142", "Nothing Phone (2a)", "ARM", "Mali-G610 MC4", "8", "8", "412", "915", "2.625"},
-        {"motorola edge 50 pro", "Motorola Edge 50 Pro", "Qualcomm", "Adreno (TM) 720", "8", "12", "412", "915", "2.75"}
+        {"SM-S938B", "Samsung Galaxy S25 Ultra", "Qualcomm", "Adreno (TM) 830", "8", "12"},
+        {"SM-S928B", "Samsung Galaxy S24 Ultra", "Qualcomm", "Adreno (TM) 750", "8", "12"},
+        {"SM-S921B", "Samsung Galaxy S24", "ARM", "Xclipse 940", "8", "8"},
+        {"SM-A556E", "Samsung Galaxy A55 5G", "ARM", "Xclipse 530", "8", "8"},
+        {"SM-A356E", "Samsung Galaxy A35 5G", "ARM", "Mali-G68 MP5", "8", "8"},
+        {"Pixel 9 Pro", "Google Pixel 9 Pro", "ARM", "Mali-G715 MC7", "8", "16"},
+        {"Pixel 9", "Google Pixel 9", "ARM", "Mali-G715 MC7", "8", "12"},
+        {"Pixel 8a", "Google Pixel 8a", "ARM", "Mali-G715", "8", "8"},
+        {"24117RN76G", "Redmi Note 14", "ARM", "Mali-G57 MC2", "8", "8"},
+        {"24090RA29G", "Redmi Note 14 Pro", "ARM", "Mali-G615 MC2", "8", "8"},
+        {"23127PN0CG", "Xiaomi 14", "Qualcomm", "Adreno (TM) 750", "8", "12"},
+        {"2311DRK48G", "POCO X6 Pro", "ARM", "Mali-G615 MC6", "8", "12"},
+        {"CPH2581", "OnePlus 12", "Qualcomm", "Adreno (TM) 750", "8", "12"},
+        {"CPH2609", "OnePlus Nord 4", "Qualcomm", "Adreno (TM) 732", "8", "8"},
+        {"RMX3851", "Realme GT 6", "Qualcomm", "Adreno (TM) 735", "8", "12"},
+        {"V2348", "Vivo V40 5G", "Qualcomm", "Adreno (TM) 720", "8", "8"},
+        {"A142", "Nothing Phone (2a)", "ARM", "Mali-G610 MC4", "8", "8"},
+        {"motorola edge 50 pro", "Motorola Edge 50 Pro", "Qualcomm", "Adreno (TM) 720", "8", "12"}
     };
 
     private static long sha256Seed(String key) {

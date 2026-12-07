@@ -58,9 +58,7 @@ public class SlotManager {
         return loadMap(c).has(pid);
     }
 
-    public static synchronized int count(Context c) {
-        return loadMap(c).length();
-    }
+    public static synchronized int count(Context c) { return loadMap(c).length(); }
 
     public static synchronized int allocateSlot(Context c, JSONObject profile) {
         if (profile == null) return -1;
@@ -95,16 +93,11 @@ public class SlotManager {
         if (pid == null || pid.isEmpty()) return -1;
         JSONObject map = loadMap(c);
         int s = map.optInt(pid, -1);
-        if (s > 0) {
-            map.remove(pid);
-            saveMap(c, map);
-        }
+        if (s > 0) { map.remove(pid); saveMap(c, map); }
         return s;
     }
 
-    public static synchronized void stopAll(Context c) {
-        saveMap(c, new JSONObject());
-    }
+    public static synchronized void stopAll(Context c) { saveMap(c, new JSONObject()); }
 
     public static synchronized List<String> getRunningPids(Context c) {
         List<String> out = new ArrayList<>();

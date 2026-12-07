@@ -39,10 +39,23 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
     private final List<JSONObject> items = new ArrayList<>();
     private Set<String> selectedIds;
     private boolean selectMode = false;
+    private String highlightPid = "";
 
     public ProfileAdapter(Context ctx, Listener listener) {
         this.ctx = ctx;
         this.listener = listener;
+    }
+
+    public void setHighlightPid(String pid) {
+        this.highlightPid = pid == null ? "" : pid;
+    }
+
+    public int indexOfPid(String pid) {
+        if (pid == null || pid.isEmpty()) return -1;
+        for (int i = 0; i < items.size(); i++) {
+            if (pid.equals(items.get(i).optString("id"))) return i;
+        }
+        return -1;
     }
 
     public void submitData(List<JSONObject> list, boolean selectMode, Set<String> selectedIds) {
@@ -55,8 +68,19 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
 
     private void bounce(View v) {
         if (!ConfigStore.isBounceAnim(ctx) || v == null) return;
-        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(55).withEndAction(() ->
-            v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
+        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(55).withLayer().withEndAction(() ->
+            v.animate().scaleX(1f).scaleY(1f).setDuration(80).withLayer().start()
+        ).start();
+    }
+
+    private void pulseReturnedCard(final View v) {
+        if (v == null) return;
+        v.animate().scaleX(1.04f).scaleY(1.04f).translationY(-8f).setDuration(140).withLayer().withEndAction(() ->
+            v.animate().scaleX(0.98f).scaleY(0.98f).translationY(0f).setDuration(120).withLayer().withEndAction(() ->
+                v.animate().scaleX(1.03f).scaleY(1.03f).translationY(-5f).setDuration(120).withLayer().withEndAction(() ->
+                    v.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(120).withLayer().start()
+                ).start()
+            ).start()
         ).start();
     }
 
@@ -80,8 +104,20 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         final String lastOp = p.optString("last_opened", "");
         final boolean isRunning = SlotManager.isRunning(ctx, pid);
         final boolean isBanned = "SUSPENDED".equals(st) || "DEAD".equals(st);
+        final boolean isHighlighted = !highlightPid.isEmpty() && highlightPid.equals(pid);
 
-        if (isBanned) {
+        if (isHighlighted) {
+            h.cardRoot.setBackgroundResource(R.drawable.bg_card_highlight);
+            h.tvName.setTextColor(Color.parseColor("#00E5FF"));
+            h.tvStatus.setText("📍 RETURNED HERE • " + ("LIVE".equals(st) ? "LIVE" : st) + (user.isEmpty() ? "" : (" • @" + user)));
+            h.tvStatus.setTextColor(Color.parseColor("#00FF9D"));
+            h.tvMeta.setTextColor(Color.WHITE);
+            h.tvToken.setTextColor(Color.parseColor("#FDE68A"));
+            h.tvTimestamps.setTextColor(Color.parseColor("#CBD5E1"));
+            h.ivStatus.setBackgroundResource(R.drawable.bg_btn_cyan);
+            pulseReturnedCard(h.cardRoot);
+            highlightPid = "";
+        } else if (isBanned) {
             h.cardRoot.setBackgroundResource(R.drawable.bg_card_banned);
             h.tvName.setTextColor(Color.parseColor("#FFE4E6"));
             h.tvStatus.setText("● BANNED / SUSPENDED" + (user.isEmpty() ? "" : (" • @" + user)));

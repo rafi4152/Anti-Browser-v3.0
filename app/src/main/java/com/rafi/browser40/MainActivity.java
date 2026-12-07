@@ -1,5 +1,6 @@
 package com.rafi.browser40;
 
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
@@ -10,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
@@ -27,6 +29,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -42,8 +45,11 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout folderStrip, motivationContainer, controlHubContainer;
     private TextView tvEngineBadge, tvTrashCount, tvBulkLabel, tvStatTotal, tvStatRunning, tvStatLive, tvStatBanned;
     private Button btnBulkHub;
+    private SwipeRefreshLayout swipeRefresh;
     private RecyclerView rvProfiles;
+    private LinearLayoutManager layoutManager;
     private ProfileAdapter adapter;
+    private Parcelable savedRvState = null;
 
     private JSONArray profiles = new JSONArray(), trash = new JSONArray();
     private List<String> folders = new ArrayList<>();
@@ -59,8 +65,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void bounce(View v) {
         if (!ConfigStore.isBounceAnim(this) || v == null) return;
-        v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55).withEndAction(() ->
-            v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
+        v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(55).withLayer().withEndAction(() ->
+            v.animate().scaleX(1f).scaleY(1f).setDuration(80).withLayer().start()
         ).start();
     }
 
@@ -73,7 +79,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        displayHz = RefreshRateHelper.forceMaxRefreshRate(this); // Force 90/120Hz Smoothness!
+        displayHz = RefreshRateHelper.forceMaxRefreshRate(this);
         setContentView(R.layout.activity_main);
 
         viewProfiles = findViewById(R.id.viewProfiles);
@@ -92,18 +98,42 @@ public class MainActivity extends AppCompatActivity {
         tvStatLive = findViewById(R.id.tvStatLive);
         tvStatBanned = findViewById(R.id.tvStatBanned);
         btnBulkHub = findViewById(R.id.btnBulkHub);
+        swipeRefresh = findViewById(R.id.swipeRefresh);
         rvProfiles = findViewById(R.id.rvProfiles);
 
-        rvProfiles.setLayoutManager(new LinearLayoutManager(this));
-        rvProfiles.setItemViewCacheSize(24);
+        // GoLogin-Style Pull-to-Refresh!
+        swipeRefresh.setColorSchemeColors(Color.parseColor("#00E5FF"), Color.parseColor("#10B981"));
+        swipeRefresh.setProgressBackgroundColorSchemeColor(Color.parseColor("#111B30"));
+        swipeRefresh.setOnRefreshListener(() -> {
+            savedRvState = layoutManager.onSaveInstanceState();
+            reloadData();
+            refreshAll();
+            swipeRefresh.setRefreshing(false);
+            Toast.makeText(this, "↻ প্রোফাইল লিস্ট রিফ্রেশ হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        });
+
+        layoutManager = new LinearLayoutManager(this);
+        rvProfiles.setLayoutManager(layoutManager);
+        rvProfiles.setHasFixedSize(true);
+        rvProfiles.setItemViewCacheSize(30);
         adapter = new ProfileAdapter(this, new ProfileAdapter.Listener() {
             @Override public void onLaunch(JSONObject p) { launchSingleProfile(p); }
-            @Override public void onStop(JSONObject p) { stopSingleProfile(p); }
-            @Override public void onVault(JSONObject p) { showRichVaultDialog(p); }
+            @Override public void onStop(JSONObject p) { stopSingleProfileSilently(p); }
+            @Override public void onVault(JSONObject p) {
+                CookieEditorDialog.show(MainActivity.this, p, false, () -> {
+                    reloadData();
+                    refreshAll();
+                    if (ConfigStore.isAutoUserCheckEnabled(MainActivity.this) && !p.optString("x_user").isEmpty()) {
+                        runSafePublicUsernameChecker(Collections.singleton(p.optString("id")));
+                    } else {
+                        Toast.makeText(MainActivity.this, "🍪 ভল্ট ও কুকি সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
             @Override public void onMore(JSONObject p) { showProfileOptions(p); }
             @Override public void onToggleSelect(String pid, boolean ch) {
                 if (ch) selectedIds.add(pid); else selectedIds.remove(pid);
-                btnBulkHub.setText("⚡ বাল্ক এডিট (" + selectedIds.size() + ")");
+                btnBulkHub.setText("⚡ বাল্ক সেটিংস (" + selectedIds.size() + ")");
             }
             @Override public void onLongPress(String pid) {
                 selectMode = true; selectedIds.add(pid); refreshAll();
@@ -148,6 +178,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (layoutManager != null) savedRvState = layoutManager.onSaveInstanceState();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         displayHz = RefreshRateHelper.forceMaxRefreshRate(this);
@@ -156,7 +192,22 @@ public class MainActivity extends AppCompatActivity {
             for (int i = 1; i <= 3; i++) profiles.put(ProfileDatabase.createNewProfile(this, i, "X Main"));
             ProfileDatabase.saveProfiles(this, profiles);
         }
+
+        String returnedPid = ConfigStore.consumeLastReturnedPid(this);
+        if (!returnedPid.isEmpty()) {
+            adapter.setHighlightPid(returnedPid);
+        }
         refreshAll();
+
+        if (!returnedPid.isEmpty()) {
+            final int pos = adapter.indexOfPid(returnedPid);
+            if (pos >= 0) {
+                rvProfiles.post(() -> layoutManager.scrollToPositionWithOffset(pos, dp(80)));
+            }
+        } else if (savedRvState != null) {
+            rvProfiles.post(() -> layoutManager.onRestoreInstanceState(savedRvState));
+        }
+
         if (activeTab == 1) renderMotivationTab();
         else if (activeTab == 2) renderControlHubTab();
     }
@@ -205,7 +256,7 @@ public class MainActivity extends AppCompatActivity {
         tvTrashCount.setText(String.valueOf(trash.length()));
         tvBulkLabel.setText(selectMode ? "✕" : "Bulk");
         bulkActionBar.setVisibility(selectMode ? View.VISIBLE : View.GONE);
-        btnBulkHub.setText("⚡ বাল্ক এডিট (" + selectedIds.size() + ")");
+        btnBulkHub.setText("⚡ বাল্ক সেটিংস (" + selectedIds.size() + ")");
 
         int tot = profiles.length(), live = 0, dead = 0;
         for (int i = 0; i < tot; i++) {
@@ -261,6 +312,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void launchSingleProfile(JSONObject p) {
+        if (layoutManager != null) savedRvState = layoutManager.onSaveInstanceState();
         if (ConfigStore.isUseCromiteCustomTabs(this) && CromiteBridge.isCromiteBrowserInstalled(this)) {
             CromiteBridge.openInCromiteCustomTab(this, p.optString("start_url", "https://x.com/home"));
             return;
@@ -277,19 +329,64 @@ public class MainActivity extends AppCompatActivity {
         startActivity(in);
     }
 
-    private void stopSingleProfile(JSONObject p) {
-        int s = SlotManager.stopAndGetSlot(this, p.optString("id"));
-        if (s > 0) {
-            Intent stp = new Intent(this, SlotManager.getSlotClass(s));
-            stp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            stp.putExtra("force_stop", true);
-            try { startActivity(stp); } catch (Exception ignored) {}
+    // FIXED! SILENT BACKGROUND STOP — Never opens stopped slot & NEVER kicks user out of MainActivity!
+    private void stopSingleProfileSilently(JSONObject p) {
+        if (layoutManager != null) savedRvState = layoutManager.onSaveInstanceState();
+        String pid = p.optString("id");
+        String name = p.optString("name", "Profile");
+        int slot = SlotManager.stopAndGetSlot(this, pid);
+        if (slot > 0) {
+            Intent br = new Intent(BrowserActivity.ACTION_STOP_SLOT);
+            br.setPackage(getPackageName());
+            br.putExtra("pid", pid);
+            br.putExtra("slot", slot);
+            sendBroadcast(br);
+
+            // Also remove background AppTask directly via ActivityManager
+            if (Build.VERSION.SDK_INT >= 21) {
+                try {
+                    ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    if (am != null) {
+                        String targetCls = SlotManager.getSlotClass(slot).getName();
+                        for (ActivityManager.AppTask t : am.getAppTasks()) {
+                            ActivityManager.RecentTaskInfo info = t.getTaskInfo();
+                            if (info != null && info.baseIntent != null && info.baseIntent.getComponent() != null
+                                    && targetCls.equals(info.baseIntent.getComponent().getClassName())) {
+                                t.finishAndRemoveTask();
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
         }
         refreshAll();
-        Toast.makeText(this, "⏹️ বন্ধ হয়েছে: " + p.optString("name"), Toast.LENGTH_SHORT).show();
+        if (savedRvState != null) rvProfiles.post(() -> layoutManager.onRestoreInstanceState(savedRvState));
+        Toast.makeText(this, "⏹️ ব্যাকগ্রাউন্ড থেকে বন্ধ হয়েছে: " + name, Toast.LENGTH_SHORT).show();
     }
 
-    // FIXED! ATOMIC MULTI-SLOT LAUNCHER (Uses OS startActivities() — ZERO Duplicate Profile #1 & ZERO Background Crash!)
+    private void stopAllSlotsSilently() {
+        SlotManager.stopAll(this);
+        Intent br = new Intent(BrowserActivity.ACTION_STOP_SLOT);
+        br.setPackage(getPackageName());
+        br.putExtra("stop_all", true);
+        sendBroadcast(br);
+        if (Build.VERSION.SDK_INT >= 21) {
+            try {
+                ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (am != null) {
+                    for (ActivityManager.AppTask t : am.getAppTasks()) {
+                        ActivityManager.RecentTaskInfo info = t.getTaskInfo();
+                        if (info != null && info.baseIntent != null && info.baseIntent.getComponent() != null
+                                && info.baseIntent.getComponent().getClassName().contains("BrowserSlot")) {
+                            t.finishAndRemoveTask();
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        refreshAll();
+    }
+
     private void launchBatchAtomic(boolean onlySelected) {
         int freeSlots = 10 - SlotManager.count(this);
         if (freeSlots <= 0) {
@@ -335,76 +432,13 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < found.size(); i++) labels[i] = "🟢 " + found.get(i).optString("name") + " (" + found.get(i).optString("last_opened") + ")";
         new AlertDialog.Builder(this).setTitle("🟢 অ্যাক্টিভ স্লট (" + found.size() + "/10)")
             .setItems(labels, (d, w) -> launchSingleProfile(found.get(w)))
-            .setNeutralButton("⏹️ সব বন্ধ করো", (d, w) -> { SlotManager.stopAll(this); refreshAll(); })
+            .setNeutralButton("⏹️ সব বন্ধ করো", (d, w) -> stopAllSlotsSilently())
             .setNegativeButton("বন্ধ", null).show();
-    }
-
-    // RICH HOME VAULT MODAL (Individual Copy Buttons: User, Pass, Token, U:P:T + Nuclear Wipe!)
-    private void showRichVaultDialog(final JSONObject p) {
-        final String pid = p.optString("id");
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Color.parseColor("#0B1222"));
-        LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(12), dp(14), dp(12));
-
-        final EditText eSmart = mkDarkEdit("⚡ যেকোনো ফরম্যাট পেস্ট (user:pass:token / auth_token=...)", "");
-        final EditText eU = mkDarkEdit("👤 Username", p.optString("x_user", ""));
-        final EditText eP = mkDarkEdit("🔐 Password", p.optString("x_pass", ""));
-        final EditText eEm = mkDarkEdit("📧 Email", p.optString("x_email", ""));
-        final EditText eT = mkDarkEdit("🔑 auth_token", p.optString("auth_token", ""));
-        final EditText eNt = mkDarkEdit("📝 নোট / 2FA কোড", p.optString("note", ""));
-
-        LinearLayout copyRow = new LinearLayout(this); copyRow.setOrientation(LinearLayout.HORIZONTAL); copyRow.setPadding(0, dp(4), 0, dp(8));
-        copyRow.addView(miniCopyBtn("📋 User", v -> copyClip("Username", eU.getText().toString().trim())));
-        copyRow.addView(miniCopyBtn("📋 Pass", v -> copyClip("Password", eP.getText().toString().trim())));
-        copyRow.addView(miniCopyBtn("📋 Token", v -> copyClip("auth_token", eT.getText().toString().trim())));
-        copyRow.addView(miniCopyBtn("📋 U:P:T", v -> copyClip("Account", eU.getText().toString().trim() + ":" + eP.getText().toString().trim() + ":" + eT.getText().toString().trim())));
-
-        lay.addView(copyRow); lay.addView(eSmart); lay.addView(eU); lay.addView(eP); lay.addView(eEm); lay.addView(eT); lay.addView(eNt);
-        sv.addView(lay);
-
-        new AlertDialog.Builder(this).setTitle("🔑 ভল্ট: " + p.optString("name")).setView(sv)
-            .setPositiveButton("সেভ করো ✅", (d, w) -> {
-                try {
-                    String sm = eSmart.getText().toString().trim();
-                    if (!sm.isEmpty()) {
-                        CredentialParser.applyToProfile(p, CredentialParser.parseLine(sm));
-                    } else {
-                        p.put("x_user", eU.getText().toString().trim().replace("@", ""));
-                        p.put("x_pass", eP.getText().toString().trim());
-                        p.put("x_email", eEm.getText().toString().trim());
-                        String t = eT.getText().toString().trim();
-                        if (!t.isEmpty()) CredentialParser.applyToProfile(p, CredentialParser.parseLine(t));
-                        else { p.put("auth_token", ""); p.put("cookies_header", ""); }
-                    }
-                    p.put("note", eNt.getText().toString().trim());
-                    CookieVault.clearVault(this, pid);
-                    ProfileDatabase.updateProfileFields(this, pid, p);
-                    reloadData(); refreshAll();
-                    Toast.makeText(this, "✅ ভল্ট সেভ হয়েছে (সেফ মোড: অটো API কল পাঠানো হয়নি!)", Toast.LENGTH_SHORT).show();
-                } catch (Exception ignored) {}
-            })
-            .setNeutralButton("💣 Face Captcha Wipe", (d, w) -> nuclearWipeProfile(p))
-            .setNegativeButton("বন্ধ", null).show();
-    }
-
-    private EditText mkDarkEdit(String hint, String val) {
-        EditText e = new EditText(this); e.setHint(hint); e.setText(val);
-        e.setTextColor(Color.WHITE); e.setHintTextColor(Color.parseColor("#94A3B8"));
-        e.setTextSize(12f); e.setBackgroundResource(R.drawable.bg_input_dark); e.setPadding(dp(10), dp(8), dp(10), dp(8));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(7)); e.setLayoutParams(lp); return e;
-    }
-
-    private Button miniCopyBtn(String txt, View.OnClickListener click) {
-        Button b = new Button(this); b.setText(txt); b.setTextColor(Color.parseColor("#060B16")); b.setTextSize(10f); b.setAllCaps(false); b.setTypeface(null, Typeface.BOLD);
-        b.setBackgroundResource(R.drawable.bg_btn_cyan); b.setPadding(dp(4), dp(4), dp(4), dp(4));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1f); lp.setMargins(dp(2), 0, dp(2), 0); b.setLayoutParams(lp);
-        b.setOnClickListener(v -> { bounce(v); click.onClick(v); }); return b;
     }
 
     private void nuclearWipeProfile(JSONObject p) {
         String pid = p.optString("id");
-        stopSingleProfile(p);
+        stopSingleProfileSilently(p);
         CookieVault.clearVault(this, pid);
         try {
             JSONObject fp = FingerprintMatrixEngine.buildIdentity(pid);
@@ -417,7 +451,6 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
-    // COMPLETE BULK FOLDER MANAGER
     private void showBulkFolderManager() {
         String[] opts = { "➕ বাল্ক ফোল্ডার তৈরি (একাধিক একসাথে)", "✏️ ফোল্ডার রিনেম করো", "🗑️ ফোল্ডার ডিলিট করো" };
         new AlertDialog.Builder(this).setTitle("📁 বাল্ক ফোল্ডার ম্যানেজার").setItems(opts, (d, w) -> {
@@ -469,21 +502,21 @@ public class MainActivity extends AppCompatActivity {
         }).show();
     }
 
-    // COMPLETE BULK EDITING & MULTI-FORMAT EXPORT HUB
+    // RICH MULTIPLE-SELECTION BULK SETTINGS & EDIT HUB
     private void showBulkActionHub() {
         if (selectedIds.isEmpty()) { Toast.makeText(this, "আগে অন্তত ১টি প্রোফাইল সিলেক্ট করো!", Toast.LENGTH_SHORT).show(); return; }
         String[] acts = {
             "🚀 সিলেক্টেডগুলো ব্যাচ রান করো (Atomic Multi-Slot)",
             "📁 অন্য ফোল্ডারে বাল্ক মুভ করো",
-            "✏️ বাল্ক এডিট (Start URL / জুম / নোট)",
+            "✏️ বাল্ক সেটিংস ও ফিল্ড এডিট (URL / Zoom / Note / Pin / Status)",
             "🟢 সেফ পাবলিক @Username চেক (০% টোকেন রিস্ক!)",
             "🛡️ স্ট্যাগার্ড টোকেন চেক (IP সতর্কতাসহ • ৩.৫s ডিলে)",
             "🎭 নতুন 100M+ রিয়েল Chrome 134–139 UA বসাও",
             "💣 সিলেক্টেড সব Nuclear Wipe (Face Captcha Reset)",
-            "📤 মাল্টি-ফরম্যাট এক্সপোর্ট (U:P:T / Token / JSON / CSV)",
+            "📤 মাল্টি-ফরম্যাট এক্সপোর্ট (U:P:T / Token / Cookies / JSON / CSV)",
             "🗑️ সিলেক্টেডগুলো ট্র্যাশে পাঠাও"
         };
-        new AlertDialog.Builder(this).setTitle("⚡ বাল্ক এডিট হাব (" + selectedIds.size() + "টি সিলেক্টেড)").setItems(acts, (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("⚡ বাল্ক সেটিংস হাব (" + selectedIds.size() + "টি সিলেক্টেড)").setItems(acts, (d, w) -> {
             if (w == 0) launchBatchAtomic(true);
             else if (w == 1) {
                 final List<String> opts = new ArrayList<>();
@@ -522,8 +555,13 @@ public class MainActivity extends AppCompatActivity {
                 JSONArray kept = new JSONArray();
                 for (int i = 0; i < profiles.length(); i++) {
                     JSONObject o = profiles.optJSONObject(i); if (o == null) continue;
-                    if (selectedIds.contains(o.optString("id"))) { SlotManager.stopAndGetSlot(this, o.optString("id")); trash.put(o); }
-                    else kept.put(o);
+                    if (selectedIds.contains(o.optString("id"))) {
+                        int s = SlotManager.stopAndGetSlot(this, o.optString("id"));
+                        if (s > 0) {
+                            Intent br = new Intent(BrowserActivity.ACTION_STOP_SLOT); br.setPackage(getPackageName()); br.putExtra("slot", s); sendBroadcast(br);
+                        }
+                        trash.put(o);
+                    } else kept.put(o);
                 }
                 profiles = kept; selectedIds.clear(); selectMode = false;
                 ProfileDatabase.saveProfiles(this, profiles); ProfileDatabase.saveTrash(this, trash); refreshAll();
@@ -534,12 +572,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void showBulkEditFieldsDialog() {
         LinearLayout lay = new LinearLayout(this); lay.setOrientation(LinearLayout.VERTICAL); lay.setPadding(dp(14), dp(10), dp(14), dp(10));
-        final EditText eUrl = new EditText(this); eUrl.setHint("নতুন Start URL (খালি রাখলে বদলাবে না)");
+        final EditText eUrl = new EditText(this); eUrl.setHint("নতুন Start URL (খালি = অপরিবর্তিত)");
         final EditText eZoom = new EditText(this); eZoom.setHint("নতুন Zoom % (50–130, খালি = অপরিবর্তিত)"); eZoom.setInputType(InputType.TYPE_CLASS_NUMBER);
         final EditText eNote = new EditText(this); eNote.setHint("কমন নোট / ট্যাগ যোগ করো");
-        lay.addView(eUrl); lay.addView(eZoom); lay.addView(eNote);
-        new AlertDialog.Builder(this).setTitle("✏️ বাল্ক এডিট (" + selectedIds.size() + "টি)").setView(lay).setPositiveButton("সবগুলোতে সেভ ✅", (d, w) -> {
+        final Spinner spAct = new Spinner(this);
+        spAct.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{
+            "অতিরিক্ত অ্যাকশন: কিছু না", "📌 সবগুলো ওপরে পিন করো", "📍 সবগুলোর পিন সরাও", "🟡 সব স্ট্যাটাস NEW করো", "🟢 সব স্ট্যাটাস LIVE করো"
+        }));
+        lay.addView(eUrl); lay.addView(eZoom); lay.addView(eNote); lay.addView(spAct);
+        new AlertDialog.Builder(this).setTitle("✏️ বাল্ক সেটিংস এডিট (" + selectedIds.size() + "টি)").setView(lay).setPositiveButton("সবগুলোতে সেভ ✅", (d, w) -> {
             String u = eUrl.getText().toString().trim(), z = eZoom.getText().toString().trim(), nt = eNote.getText().toString().trim();
+            int extra = spAct.getSelectedItemPosition();
             for (int i = 0; i < profiles.length(); i++) {
                 try {
                     JSONObject o = profiles.getJSONObject(i);
@@ -547,11 +590,15 @@ public class MainActivity extends AppCompatActivity {
                     if (!u.isEmpty()) o.put("start_url", u);
                     if (!z.isEmpty()) o.put("zoom_pct", Math.max(50, Math.min(130, Integer.parseInt(z))));
                     if (!nt.isEmpty()) o.put("note", nt);
+                    if (extra == 1) o.put("pinned", true);
+                    else if (extra == 2) o.put("pinned", false);
+                    else if (extra == 3) o.put("x_status", "NEW");
+                    else if (extra == 4) o.put("x_status", "LIVE");
                     profiles.put(i, o);
                 } catch (Exception ignored) {}
             }
             ProfileDatabase.saveProfiles(this, profiles); refreshAll();
-            Toast.makeText(this, "✅ বাল্ক এডিট সম্পন্ন!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "✅ বাল্ক সেটিংস আপডেট হয়েছে!", Toast.LENGTH_SHORT).show();
         }).setNegativeButton("বাতিল", null).show();
     }
 
@@ -561,12 +608,13 @@ public class MainActivity extends AppCompatActivity {
             JSONObject o = profiles.optJSONObject(i);
             if (o != null && (!onlySelected || selectedIds.contains(o.optString("id")))) list.add(o);
         }
-        String[] fmts = { "📋 কপি user:pass:authtoken", "🔑 কপি auth_token=...;", "📄 কপি শুধু Raw Token", "{} কপি Full JSON", "📊 Google Sheets CSV সেভ" };
+        String[] fmts = { "📋 কপি user:pass:authtoken", "🔑 কপি auth_token=...;", "🍪 কপি Full Cookie Headers", "📄 কপি শুধু Raw Token", "{} কপি Full JSON", "📊 Google Sheets CSV সেভ" };
         new AlertDialog.Builder(this).setTitle("📤 মাল্টি-ফরম্যাট এক্সপোর্ট (" + list.size() + "টি)").setItems(fmts, (d, w) -> {
             if (w == 0) copyClip("user:pass:authtoken", ProfileDatabase.exportMultiFormat(list, "COLON"));
             else if (w == 1) copyClip("auth_token=;", ProfileDatabase.exportMultiFormat(list, "TOKEN"));
-            else if (w == 2) copyClip("Raw Tokens", ProfileDatabase.exportMultiFormat(list, "RAW_TOKEN"));
-            else if (w == 3) copyClip("JSON Export", ProfileDatabase.exportMultiFormat(list, "JSON"));
+            else if (w == 2) copyClip("Cookie Headers", ProfileDatabase.exportMultiFormat(list, "COOKIE_HEADER"));
+            else if (w == 3) copyClip("Raw Tokens", ProfileDatabase.exportMultiFormat(list, "RAW_TOKEN"));
+            else if (w == 4) copyClip("JSON Export", ProfileDatabase.exportMultiFormat(list, "JSON"));
             else {
                 try { File f = ProfileDatabase.exportCsvToDownloads(this, list); Toast.makeText(this, "📊 CSV সেভ হয়েছে: " + f.getName(), Toast.LENGTH_LONG).show(); }
                 catch (Exception e) { Toast.makeText(this, "Err: " + e.getMessage(), Toast.LENGTH_SHORT).show(); }
@@ -574,7 +622,6 @@ public class MainActivity extends AppCompatActivity {
         }).show();
     }
 
-    // UNIVERSAL MULTI-FORMAT IMPORT (SAFE: Does NOT auto-blast 50 tokens on 1 IP!)
     private void showCreateOrImportDialog() {
         String[] opts = { "⚡ বাল্ক প্রোফাইল তৈরি (1–500)", "📥 মাল্টি-ফরম্যাট স্মার্ট ইমপোর্ট (যেকোনো ফরম্যাট)", "📤 সব প্রোফাইল মাল্টি-ফরম্যাট এক্সপোর্ট" };
         new AlertDialog.Builder(this).setTitle("➕ প্রোফাইল / ইমপোর্ট / এক্সপোর্ট").setItems(opts, (d, w) -> {
@@ -598,8 +645,8 @@ public class MainActivity extends AppCompatActivity {
                 final EditText et = new EditText(this);
                 et.setHint("যেকোনো ফরম্যাট (প্রতি লাইনে ১টি):\n• user:pass:authtoken\n• auth_token=xxxxx;\n• শুধু raw authtoken\n• user:pass:email:token");
                 et.setMinLines(6);
-                new AlertDialog.Builder(this).setTitle("📥 সেফ মাল্টি-ফরম্যাট ইমপোর্ট (অ্যান্টি-ব্যান)").setView(et)
-                    .setPositiveButton("সেফলি ইমপোর্ট করো ✅", (d2, w2) -> {
+                new AlertDialog.Builder(this).setTitle("📥 সেফ মাল্টি-ফরম্যাট ইমপোর্ট (অটো @User চেক)").setView(et)
+                    .setPositiveButton("ইমপোর্ট করো ✅", (d2, w2) -> {
                         int added = 0, next = ProfileDatabase.getNextSerial(profiles, trash);
                         Set<String> withUserIds = new HashSet<>();
                         for (String line : et.getText().toString().split("\n")) {
@@ -611,12 +658,11 @@ public class MainActivity extends AppCompatActivity {
                             added++;
                         }
                         ProfileDatabase.saveProfiles(this, profiles); switchTab(0);
-                        // SAFE ANTI-BAN RULE: Never fire 50 auth_token API requests on 1 IP! Only run 0-risk public @username check if usernames exist!
-                        if (!withUserIds.isEmpty()) {
-                            Toast.makeText(this, "✅ " + added + "টি ইমপোর্ট হয়েছে! @username পাবলিক চেক চলছে (০% টোকেন রিস্ক)...", Toast.LENGTH_LONG).show();
+                        if (ConfigStore.isAutoUserCheckEnabled(this) && !withUserIds.isEmpty()) {
+                            Toast.makeText(this, "✅ " + added + "টি ইমপোর্ট হয়েছে — অটো @username চেক চলছে (০% টোকেন রিস্ক)...", Toast.LENGTH_LONG).show();
                             runSafePublicUsernameChecker(withUserIds);
                         } else {
-                            Toast.makeText(this, "✅ " + added + "টি টোকেন সেফলি ইমপোর্ট হয়েছে! (ব্যান বাঁচাতে একই IP থেকে অটো API কল পাঠানো হয়নি 🛡️)", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, "✅ " + added + "টি অ্যাকাউন্ট সেফলি ইমপোর্ট হয়েছে!", Toast.LENGTH_LONG).show();
                         }
                     }).setNegativeButton("বাতিল", null).show();
             } else {
@@ -625,7 +671,6 @@ public class MainActivity extends AppCompatActivity {
         }).show();
     }
 
-    // 0% RISK PUBLIC USERNAME CHECKER (Never sends auth_token to X!)
     private void runSafePublicUsernameChecker(final Set<String> targetIds) {
         new Thread(() -> {
             int chk = 0, lv = 0, dd = 0;
@@ -644,11 +689,10 @@ public class MainActivity extends AppCompatActivity {
             }
             ProfileDatabase.saveProfiles(this, profiles);
             final int fc = chk, fl = lv, fd = dd;
-            handler.post(() -> { reloadData(); refreshAll(); Toast.makeText(this, "🟢 পাবলিক চেক: " + fc + " | LIVE: " + fl + " | 🔴 DEAD: " + fd, Toast.LENGTH_LONG).show(); });
+            handler.post(() -> { reloadData(); refreshAll(); Toast.makeText(this, "🟢 অটো চেক: " + fc + " | LIVE: " + fl + " | 🔴 DEAD: " + fd, Toast.LENGTH_LONG).show(); });
         }).start();
     }
 
-    // MANUAL STAGGERED TOKEN CHECK WITH SAME-IP BAN WARNING!
     private void confirmAndRunStaggeredTokenCheck(final Set<String> targetIds) {
         new AlertDialog.Builder(this)
             .setTitle("🛡️ সেফ টোকেন চেক (IP ব্যান সতর্কতা)")
@@ -684,14 +728,14 @@ public class MainActivity extends AppCompatActivity {
     private void showProfileOptions(final JSONObject p) {
         final String pid = p.optString("id");
         String[] opts = {
-            "▶ ওপেন করো", "🔑 স্মার্ট ভল্ট (User/Pass/Token কপি)", "📌 পিন / আনপিন করো",
+            "▶ ওপেন করো", "🍪 Full-Featured Cookie & Vault Editor", "📌 পিন / আনপিন করো",
             "🟢 সেফ @Username চেক (০% রিস্ক)", "🛡️ টোকেন দিয়ে @Username + Live চেক",
             "🎭 নতুন রিয়েল Chrome 134–139 UA", "📋 প্রোফাইল ক্লোন করো",
             "💣 1-Click Face Captcha Nuclear Wipe", "🗑️ ট্র্যাশে পাঠাও"
         };
         new AlertDialog.Builder(this).setTitle(p.optString("name")).setItems(opts, (d, w) -> {
             if (w == 0) launchSingleProfile(p);
-            else if (w == 1) showRichVaultDialog(p);
+            else if (w == 1) CookieEditorDialog.show(this, p, false, () -> { reloadData(); refreshAll(); Toast.makeText(this, "🍪 কুকি সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show(); });
             else if (w == 2) {
                 try { p.put("pinned", !p.optBoolean("pinned", false)); ProfileDatabase.updateProfileFields(this, pid, p); reloadData(); refreshAll(); } catch (Exception ignored) {}
             } else if (w == 3) runSafePublicUsernameChecker(Collections.singleton(pid));
@@ -713,7 +757,7 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception ignored) {}
             } else if (w == 7) nuclearWipeProfile(p);
             else if (w == 8) {
-                SlotManager.stopAndGetSlot(this, pid);
+                stopSingleProfileSilently(p);
                 JSONArray kept = new JSONArray();
                 for (int i = 0; i < profiles.length(); i++) {
                     JSONObject o = profiles.optJSONObject(i);
@@ -745,13 +789,10 @@ public class MainActivity extends AppCompatActivity {
         }).setNegativeButton("বন্ধ", null).show();
     }
 
-    // =========================================================================
-    // TAB 1: 10,800+ BENGALI MOTIVATION GLOWING CARDS + DAILY GAMIFIED POINTS!
-    // =========================================================================
+    // TAB 1: 10,800+ MOTIVATION + DAILY GAMIFIED POINTS
     private void renderMotivationTab() {
         motivationContainer.removeAllViews();
 
-        // CARD 1: GAMIFIED DAILY POINTS & TARGET TRACKER (Anti-Laziness Engine!)
         int todayPts = DailyPointsEngine.getTodayPoints(this), dailyTarget = DailyPointsEngine.getDailyTarget(this);
         int ptPct = Math.min(100, (todayPts * 100) / Math.max(1, dailyTarget));
 
@@ -785,7 +826,6 @@ public class MainActivity extends AppCompatActivity {
         ptCard.addView(tRank); ptCard.addView(tPts); ptCard.addView(pbPts); ptCard.addView(bSetTgt);
         motivationContainer.addView(ptCard);
 
-        // CARD 2: 10,800+ BENGALI MOTIVATION GLOWING CARD!
         LinearLayout mCard = new LinearLayout(this); mCard.setOrientation(LinearLayout.VERTICAL);
         mCard.setBackgroundResource(R.drawable.bg_card_purple); mCard.setPadding(dp(16), dp(15), dp(16), dp(15));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -811,7 +851,6 @@ public class MainActivity extends AppCompatActivity {
         mCard.addView(tHead); mCard.addView(tQuote); mCard.addView(bRead);
         motivationContainer.addView(mCard);
 
-        // CARD 3: BDT INCOME & PC FUND TRACKER CARD!
         long earned = MotivationEngine.getBdtEarned(this), goal = MotivationEngine.getBdtGoal(this);
         int pct = (int) Math.min(100L, (earned * 100L) / Math.max(1L, goal));
         LinearLayout iCard = new LinearLayout(this); iCard.setOrientation(LinearLayout.VERTICAL);
@@ -839,101 +878,85 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =========================================================================
-    // TAB 2: CONTROL HUB (10 Colorful X Site Cards + Dual-View + Cromite + Stealth + Bulk Global + SIM IP)
+    // TAB 2: CLEAN GLOBAL SETTINGS & ENGINE HUB (10 Sites Removed — Only Real Settings Here!)
     // =========================================================================
     private void renderControlHubTab() {
         controlHubContainer.removeAllViews();
 
-        // SECTION 1: 10 IMPORTANT SITES IN COLORFUL GLOWING 2-COLUMN CARDS!
-        TextView hSites = new TextView(this);
-        hSites.setText("🌟 ১০টি গুরুত্বপূর্ণ X ও সিকিউরিটি সাইট (১ ট্যাপে চালু)");
-        hSites.setTextColor(Color.parseColor("#00E5FF")); hSites.setTextSize(13.5f); hSites.setTypeface(null, Typeface.BOLD);
-        hSites.setPadding(0, 0, 0, dp(8));
-        controlHubContainer.addView(hSites);
-
-        JSONArray sites = ProfileDatabase.loadTop10Sites(this);
-        for (int i = 0; i < sites.length(); i += 2) {
-            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            rlp.setMargins(0, 0, 0, dp(8)); row.setLayoutParams(rlp);
-            for (int j = 0; j < 2; j++) {
-                if (i + j >= sites.length()) break;
-                final JSONObject s = sites.optJSONObject(i + j); if (s == null) continue;
-                LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
-                c.setBackgroundResource(resolveColorCard(s.optString("color", "cyan")));
-                c.setPadding(dp(12), dp(11), dp(12), dp(11));
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                clp.setMargins(dp(3), 0, dp(3), 0); c.setLayoutParams(clp);
-                TextView t1 = new TextView(this); t1.setText(s.optString("title")); t1.setTextColor(Color.WHITE); t1.setTextSize(12.2f); t1.setTypeface(null, Typeface.BOLD);
-                TextView t2 = new TextView(this); t2.setText(s.optString("sub")); t2.setTextColor(Color.parseColor("#CBD5E1")); t2.setTextSize(10f); t2.setPadding(0, dp(2), 0, 0);
-                c.addView(t1); c.addView(t2);
-                c.setOnClickListener(v -> {
-                    bounce(v);
-                    if (profiles.length() > 0) {
-                        try {
-                            JSONObject p = new JSONObject(profiles.getJSONObject(0).toString());
-                            p.put("start_url", s.optString("url"));
-                            launchSingleProfile(p);
-                        } catch (Exception ignored) {}
-                    }
-                });
-                row.addView(c);
-            }
-            controlHubContainer.addView(row);
-        }
-
         TextView hSys = new TextView(this);
-        hSys.setText("⚙️ ইঞ্জিন, সিকিউরিটি ও বাল্ক কন্ট্রোল");
-        hSys.setTextColor(Color.parseColor("#F59E0B")); hSys.setTextSize(13.5f); hSys.setTypeface(null, Typeface.BOLD);
-        hSys.setPadding(0, dp(8), 0, dp(8));
+        hSys.setText("⚙️ গ্লোবাল ব্রাউজার সেটিংস ও সিকিউরিটি কন্ট্রোল");
+        hSys.setTextColor(Color.parseColor("#00E5FF")); hSys.setTextSize(14f); hSys.setTypeface(null, Typeface.BOLD);
+        hSys.setPadding(0, 0, 0, dp(9));
         controlHubContainer.addView(hSys);
 
         boolean mvOn = ConfigStore.isMultiViewEnabled(this);
         controlHubContainer.addView(hubCard(
             "🖥️ Dual Multi-View মোড: " + (mvOn ? "ON (১ স্ক্রিনে ২টা ভিউ)" : "OFF (ডিফল্ট সিঙ্গেল ভিউ)"),
-            "অন করলে সব প্রোফাইলে ওপরের ও নিচের ২টি আলাদা ভিউ চলবে",
+            "অন করলে সব প্রোফাইলে ওপরের ও নিচের ২টি আলাদা ভিউ চলবে (ট্যাপ করে বদলাও)",
             mvOn ? R.drawable.bg_card_running : R.drawable.bg_card_cyan,
             v -> { ConfigStore.setMultiViewEnabled(this, !mvOn); renderControlHubTab(); }
         ));
 
         boolean fullMask = ConfigStore.isFullMasking(this);
         controlHubContainer.addView(hubCard(
-            "🛡️ GoLogin স্টিলথ: " + (fullMask ? "Full 12-Vector Mask" : "🟢 Clean Native (No Masking Detected)"),
+            "🛡️ GoLogin স্টিলথ মোড: " + (fullMask ? "Full 12-Vector Mask" : "🟢 Clean Native (No Masking Detected)"),
             "ডিফল্টে Clean Native থাকে যাতে X-এর Arkose ক্যাপচা ও PixelScan ফ্ল্যাগ না খায়",
             R.drawable.bg_card_emerald,
             v -> { ConfigStore.setFullMasking(this, !fullMask); renderControlHubTab(); }
+        ));
+
+        boolean rtcOff = ConfigStore.isWebRtcBlock(this);
+        controlHubContainer.addView(hubCard(
+            "🔒 WebRTC IP Leak ব্লক: " + (rtcOff ? "🟢 ON (Protected)" : "⚠️ OFF"),
+            "প্রকৃত লোকাল IP লিক হওয়া ১০০% বন্ধ রাখে",
+            R.drawable.bg_card_blue,
+            v -> { ConfigStore.setWebRtcBlock(this, !rtcOff); renderControlHubTab(); }
+        ));
+
+        boolean autoChk = ConfigStore.isAutoUserCheckEnabled(this);
+        controlHubContainer.addView(hubCard(
+            "🔍 ইমপোর্ট/অ্যাড করলে অটো @Username চেক: " + (autoChk ? "🟢 ON (০% টোকেন রিস্ক)" : "OFF"),
+            "নতুন অ্যাকাউন্ট অ্যাড করলে সেফ পাবলিক API দিয়ে অটো LIVE/DEAD যাচাই করবে",
+            R.drawable.bg_card_gold,
+            v -> { ConfigStore.setAutoUserCheckEnabled(this, !autoChk); renderControlHubTab(); }
+        ));
+
+        controlHubContainer.addView(hubCard(
+            "🔎 গ্লোবাল জুম ও স্টার্ট URL (" + ConfigStore.getDefaultZoom(this) + "% • " + ConfigStore.getDefaultStartUrl(this) + ")",
+            "১ ক্লিকে সব প্রোফাইলের ডিফল্ট জুম (50–130%), স্টার্ট URL এবং 100M+ রিয়েল Chrome UA বদলাও",
+            R.drawable.bg_card_purple,
+            v -> showGlobalBulkSettingsDialog()
+        ));
+
+        boolean bounceOn = ConfigStore.isBounceAnim(this);
+        controlHubContainer.addView(hubCard(
+            "⚡ ডিসপ্লে স্মুথনেস (" + displayHz + "Hz Forced) ও বাউন্স অ্যানিমেশন: " + (bounceOn ? "ON" : "OFF"),
+            "GPU হার্ডওয়্যার কম্পোজিটিং চালু • ডাউনলোড ফোল্ডার: Download/Browser_4.0",
+            R.drawable.bg_card_cyan,
+            v -> { ConfigStore.setBounceAnim(this, !bounceOn); renderControlHubTab(); }
         ));
 
         boolean cromInst = CromiteBridge.isCromiteBrowserInstalled(this) || CromiteBridge.isCromiteWebViewInstalled(this);
         controlHubContainer.addView(hubCard(
             "🚀 Cromite C++ ইঞ্জিন ব্রিজ (" + (cromInst ? "🟢 ইনস্টলড" : "অপশনাল ডাউনলোড") + ")",
             CromiteBridge.getActiveWebViewEngineInfo(this),
-            R.drawable.bg_card_purple,
+            R.drawable.bg_card_emerald,
             v -> showCromiteDialog()
         ));
 
         controlHubContainer.addView(hubCard(
-            "⚙️ গ্লোবাল বাল্ক সেটিংস (জুম " + ConfigStore.getDefaultZoom(this) + "% • 100M+ UA)",
-            "১ ক্লিকে সব প্রোফাইলের জুম, Start URL এবং 100% রিয়েল Chrome 134–139 UA বদলাও",
-            R.drawable.bg_card_gold,
-            v -> showGlobalBulkSettingsDialog()
-        ));
-
-        controlHubContainer.addView(hubCard(
             "📡 লাইভ SIM IP চেকার ও Airplane Mode Rotator",
-            "আসল Grameenphone/Robi মোবাইল IP ও শেষ ৩০টি IP-র হিস্ট্রি চেক করো",
+            "আসল Grameenphone/Robi মোবাইল IP ও ডুপ্লিকেট IP সতর্কতা চেক করো",
             R.drawable.bg_card_pink,
             v -> showRealIpDialog()
         ));
-    }
 
-    private int resolveColorCard(String col) {
-        if ("emerald".equals(col)) return R.drawable.bg_card_emerald;
-        if ("gold".equals(col)) return R.drawable.bg_card_gold;
-        if ("purple".equals(col)) return R.drawable.bg_card_purple;
-        if ("pink".equals(col)) return R.drawable.bg_card_pink;
-        if ("blue".equals(col)) return R.drawable.bg_card_blue;
-        return R.drawable.bg_card_cyan;
+        controlHubContainer.addView(hubCard(
+            "📤 সব প্রোফাইল মাল্টি-ফরম্যাট এক্সপোর্ট ও ব্যাকআপ",
+            "user:pass:authtoken, auth_token=;, Full Cookie Headers, JSON বা Google Sheets CSV",
+            R.drawable.bg_card_gold,
+            v -> showMultiFormatExportDialog(false)
+        ));
     }
 
     private LinearLayout hubCard(String title, String sub, int bgRes, View.OnClickListener click) {
@@ -972,7 +995,7 @@ public class MainActivity extends AppCompatActivity {
             "🔎 সব প্রোফাইলের জুম বদলাও (বর্তমান: " + ConfigStore.getDefaultZoom(this) + "%)",
             "🔗 সব প্রোফাইলের স্টার্ট URL বদলাও",
             "🎭 সব প্রোফাইলে ফ্রেশ 100M+ রিয়েল Chrome 134–139 UA বসাও",
-            "🟢 সব প্রোফাইলে সেফ পাবলিক @Username চেক (০% রিস্ক)"
+            "👻 ফ্লোটিং বাটন পজিশন ও অপাসিটি রিসেট (Upper-Mid Right 55%)"
         };
         new AlertDialog.Builder(this).setTitle("⚙️ গ্লোবাল বাল্ক সেটিংস").setItems(opts, (d, w) -> {
             if (w == 0) {
@@ -992,7 +1015,8 @@ public class MainActivity extends AppCompatActivity {
                     String u = et.getText().toString().trim();
                     ConfigStore.setDefaultStartUrl(this, u);
                     for (int i = 0; i < profiles.length(); i++) { try { profiles.getJSONObject(i).put("start_url", u); } catch (Exception ignored) {} }
-                    ProfileDatabase.saveProfiles(this, profiles); Toast.makeText(this, "✅ স্টার্ট URL আপডেট!", Toast.LENGTH_SHORT).show();
+                    ProfileDatabase.saveProfiles(this, profiles); renderControlHubTab();
+                    Toast.makeText(this, "✅ স্টার্ট URL আপডেট!", Toast.LENGTH_SHORT).show();
                 }).setNegativeButton("বাতিল", null).show();
             } else if (w == 2) {
                 for (int i = 0; i < profiles.length(); i++) {
@@ -1004,7 +1028,11 @@ public class MainActivity extends AppCompatActivity {
                     } catch (Exception ignored) {}
                 }
                 ProfileDatabase.saveProfiles(this, profiles); Toast.makeText(this, "🎭 সব প্রোফাইলে ফ্রেশ রিয়েল Chrome 134–139 UA সেট ✅", Toast.LENGTH_LONG).show();
-            } else runSafePublicUsernameChecker(null);
+            } else {
+                ConfigStore.saveOrbPosRatio(this, 0.98f, 0.26f);
+                ConfigStore.setOrbOpacity(this, 0.55f);
+                Toast.makeText(this, "👻 ফ্লোটিং বাটন রিসেট হয়েছে ✅", Toast.LENGTH_SHORT).show();
+            }
         }).show();
     }
 

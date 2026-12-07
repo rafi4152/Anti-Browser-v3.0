@@ -96,7 +96,7 @@ public class ProfileDatabase {
         JSONArray a = loadArray(f);
         if (a.length() == 0) {
             try {
-                a.put(new JSONObject().put("name", "🎬 X Video Card Studio (Highlighted)").put("code", "if(window.__b40Card)window.__b40Card.open();"));
+                a.put(new JSONObject().put("name", "🎬 X Video Card Post (Highlighted)").put("code", "if(window.__b40Card)window.__b40Card.open();"));
                 a.put(new JSONObject().put("name", "🔑 1-Tap auth_token Login").put("code", "(()=>{let t=prompt('auth_token দাও:');if(!t)return;t=t.replace(/auth_token=/i,'').replace(/;/g,'').trim();document.cookie='auth_token='+t+'; domain=.x.com; path=/; max-age=31536000; Secure';location.href='https://x.com/home';})();"));
                 a.put(new JSONObject().put("name", "🔍 Page Card URI X-Ray").put("code", "(()=>{let m=[...new Set((document.body.innerHTML.match(/card:\\/\\/\\d{15,22}/g)||[]))];alert(m.length?m.join('\\n'):'0 cards found');})();"));
                 a.put(new JSONObject().put("name", "🧹 Hide X Signup / App Banners").put("code", "document.querySelectorAll('[data-testid=\"BottomBar\"],[data-testid=\"sheetDialog\"]').forEach(e=>e.style.display='none');"));
@@ -160,7 +160,6 @@ public class ProfileDatabase {
         try { updateProfileFields(c, id, new JSONObject().put(key, val)); } catch (Exception ignored) {}
     }
 
-    // MULTI-FORMAT EXPORT: Colon | AuthToken | JSON | CSV
     public static String exportMultiFormat(List<JSONObject> list, String fmt) {
         if ("JSON".equals(fmt)) {
             JSONArray a = new JSONArray();
@@ -170,10 +169,14 @@ public class ProfileDatabase {
         StringBuilder sb = new StringBuilder();
         for (JSONObject o : list) {
             String u = o.optString("x_user", ""), pw = o.optString("x_pass", ""), tok = o.optString("auth_token", "");
+            String hdr = o.optString("cookies_header", "");
             if ("TOKEN".equals(fmt)) {
                 if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
             } else if ("RAW_TOKEN".equals(fmt)) {
                 if (!tok.isEmpty()) sb.append(tok).append("\n");
+            } else if ("COOKIE_HEADER".equals(fmt)) {
+                if (!hdr.isEmpty()) sb.append(hdr).append("\n");
+                else if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
             } else {
                 if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("\n");
             }
@@ -185,13 +188,14 @@ public class ProfileDatabase {
         File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser40_Exports");
         if (!dir.exists()) dir.mkdirs();
         File out = new File(dir, "Browser40_Profiles_" + System.currentTimeMillis() + ".csv");
-        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,Created,LastRun,Device\n");
+        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,CookiesHeader,Created,LastRun,Device\n");
         for (JSONObject o : list) {
             sb.append(esc(o.optString("name"))).append(",").append(esc(o.optString("folder"))).append(",")
               .append(esc(o.optString("x_status"))).append(",").append(esc(o.optString("x_user"))).append(",")
               .append(esc(o.optString("x_pass"))).append(",").append(esc(o.optString("x_email"))).append(",")
-              .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("created_at"))).append(",")
-              .append(esc(o.optString("last_opened"))).append(",").append(esc(o.optString("device_name"))).append("\n");
+              .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("cookies_header"))).append(",")
+              .append(esc(o.optString("created_at"))).append(",").append(esc(o.optString("last_opened"))).append(",")
+              .append(esc(o.optString("device_name"))).append("\n");
         }
         FileOutputStream fos = new FileOutputStream(out);
         fos.write(sb.toString().getBytes("UTF-8"));

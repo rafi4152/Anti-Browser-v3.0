@@ -32,9 +32,9 @@ public class MotivationEngine {
         JSONObject s = loadSeeds(c);
         JSONArray o = s.optJSONArray("openers"), m = s.optJSONArray("middles"), e = s.optJSONArray("closers");
         if (o != null && m != null && e != null && o.length() > 0 && m.length() > 0 && e.length() > 0) {
-            return o.length() * m.length() * e.length(); // 36 * 30 * 10 = 10,800 unique quotes!
+            return o.length() * m.length() * e.length();
         }
-        return 10000;
+        return 10800;
     }
 
     public static String getByIndex(Context c, int idx) {
@@ -56,7 +56,6 @@ public class MotivationEngine {
         sp(c).edit().putLong("m_bdt", getBdtEarned(c) + amt).apply();
         DailyPointsEngine.award(c, 50, "Sale Logged");
     }
-    public static void setGoal(Context c, long g) { sp(c).edit().putLong("m_goal", Math.max(10000L, g)).apply(); }
 
     public static String getCurrentOrIdleQuote(Context c) {
         SharedPreferences p = sp(c);
@@ -81,11 +80,7 @@ public class MotivationEngine {
             }
             if (seen.length() > 4000) seen = new JSONObject();
             seen.put(String.valueOf(chosen), seen.optInt(String.valueOf(chosen), 0) + 1);
-            p.edit()
-                .putInt("m_cur_idx", chosen)
-                .putLong("m_cur_ts", System.currentTimeMillis())
-                .putString("m_seen_map", seen.toString())
-                .apply();
+            p.edit().putInt("m_cur_idx", chosen).putLong("m_cur_ts", System.currentTimeMillis()).putString("m_seen_map", seen.toString()).apply();
         } catch (Exception ignored) {
             p.edit().putInt("m_cur_idx", chosen).putLong("m_cur_ts", System.currentTimeMillis()).apply();
         }

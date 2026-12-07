@@ -21,17 +21,11 @@ import java.util.Random;
 
 public class CleanDownloader {
     private static final String CH_ID = "browser40_dl_ch";
-    public static final String MAIN_DIR = "/storage/emulated/0/\u26A1Browser-4.0-Downloads\u26A1";
 
-    private static File resolveDir() {
-        try {
-            File f = new File(MAIN_DIR);
-            if (!f.exists()) f.mkdirs();
-            if (f.exists() && f.canWrite()) return f;
-        } catch (Exception ignored) {}
-        File fb = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "\u26A1Browser-4.0-Downloads\u26A1");
-        if (!fb.exists()) fb.mkdirs();
-        return fb;
+    private static File resolveDownloadDir() {
+        File dl = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser_4.0");
+        if (!dl.exists()) dl.mkdirs();
+        return dl;
     }
 
     private static void notifyUser(Context c, int id, String title, String msg, boolean ongoing) {
@@ -57,12 +51,12 @@ public class CleanDownloader {
         final String safeName = fn.replaceAll("[^a-zA-Z0-9._-]", "_");
         final int nid = (int) (System.currentTimeMillis() % 100000);
 
-        notifyUser(c, nid, "📥 ডাউনলোড হচ্ছে (Browser 4.0)", safeName, true);
-        DailyPointsEngine.award(c, 10, "Clean Media Download");
+        notifyUser(c, nid, "📥 ডাউনলোড হচ্ছে (Download/Browser_4.0)", safeName, true);
+        DailyPointsEngine.award(c, 10, "Media Download");
 
         new Thread(() -> {
             try {
-                File dir = resolveDir();
+                File dir = resolveDownloadDir();
                 File out = new File(dir, safeName);
                 HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
                 conn.setConnectTimeout(15000); conn.setReadTimeout(35000);
@@ -93,11 +87,11 @@ public class CleanDownloader {
                     fos.flush(); fos.close();
                 }
                 MediaScannerConnection.scanFile(c, new String[]{ out.getAbsolutePath() }, null, null);
-                notifyUser(c, nid, "✅ ক্লিন ডাউনলোড সম্পন্ন", dir.getName() + "/" + safeName, false);
+                notifyUser(c, nid, "✅ ডাউনলোড সম্পন্ন (Download/Browser_4.0)", safeName, false);
             } catch (Exception e) {
                 notifyUser(c, nid, "❌ ডাউনলোড এরর", e.getMessage() == null ? "Failed" : e.getMessage(), false);
             }
         }).start();
-        return "📥 ⚡Browser-4.0-Downloads⚡ ফোল্ডারে সেভ হচ্ছে: " + safeName;
+        return "📥 Download/Browser_4.0 ফোল্ডারে সেভ হচ্ছে: " + safeName;
     }
 }

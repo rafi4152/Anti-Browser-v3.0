@@ -29,12 +29,7 @@ public class DailyPointsEngine {
             int target = p.getInt("dp_target", 500);
             if (!last.isEmpty() && prevPts >= target) streak++;
             else if (!last.isEmpty() && prevPts == 0) streak = 0;
-            p.edit()
-                .putString("dp_date", today)
-                .putInt("dp_today_pts", 0)
-                .putBoolean("dp_hit_today", false)
-                .putInt("dp_streak", streak)
-                .apply();
+            p.edit().putString("dp_date", today).putInt("dp_today_pts", 0).putBoolean("dp_hit_today", false).putInt("dp_streak", streak).apply();
         }
     }
 
@@ -62,8 +57,7 @@ public class DailyPointsEngine {
         boolean alreadyHit = p.getBoolean("dp_hit_today", false);
         String bonusMsg = "";
         if (!alreadyHit && cur >= target) {
-            cur += 100;
-            life += 100;
+            cur += 100; life += 100;
             p.edit().putBoolean("dp_hit_today", true).apply();
             bonusMsg = " 🏆 DAILY TARGET HIT (+100 BONUS!)";
         }

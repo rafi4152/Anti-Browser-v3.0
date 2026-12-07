@@ -14,9 +14,23 @@
   function scanCard() {
     let f = (document.body.innerHTML.match(R) || [])[0] || "";
     if (!f) {
-      document.querySelectorAll("article,div").forEach(el => {
+      const seen = new WeakSet();
+      function walkObj(o, dep) {
+        if (f || !o || typeof o !== "object" || dep > 7 || seen.has(o)) return;
+        seen.add(o);
+        for (const k in o) {
+          if (f) return;
+          if (k === "return" || k === "_owner" || k === "stateNode") continue;
+          try {
+            const v = o[k];
+            if (typeof v === "string") { const m = v.match(R); if (m) { f = m[0]; return; } }
+            else if (v && typeof v === "object") walkObj(v, dep + 1);
+          } catch (e) {}
+        }
+      }
+      document.querySelectorAll("article,[data-testid='card.wrapper'],div").forEach(el => {
         if (f) return;
-        for (const k in el) if (k.startsWith("__react")) { try { const m = JSON.stringify(el[k]).match(R); if (m) f = m[0]; } catch (e) {} }
+        for (const k in el) if (k.startsWith("__react")) walkObj(el[k], 0);
       });
     }
     return f;
@@ -25,10 +39,10 @@
     let b = document.getElementById("_b40c_box");
     if (!b) {
       b = document.createElement("div"); b.id = "_b40c_box";
-      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:288px;background:linear-gradient(145deg,#2E1065,#0B1222);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
+      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:290px;background:linear-gradient(145deg,#2E1065,#0B1222);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
       b.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-          <b style="color:#00E5FF;font-size:13px;">🎬 X Video Card Studio (Highlighted)</b>
+          <b style="color:#00E5FF;font-size:13px;">🎬 X Video Card Post (Highlighted)</b>
           <span id="_b40c_x" style="color:#EF4444;font-weight:900;cursor:pointer;padding:2px 7px;">✕</span>
         </div>
         <div style="display:flex;gap:5px;margin-bottom:6px;">

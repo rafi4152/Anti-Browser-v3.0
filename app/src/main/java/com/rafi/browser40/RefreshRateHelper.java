@@ -24,7 +24,7 @@ public class RefreshRateHelper {
                     }
                     WindowManager.LayoutParams lp = w.getAttributes();
                     lp.preferredDisplayModeId = best.getModeId();
-                    lp.preferredRefreshRate = best.getRefreshRate();
+                    lp.preferredRefreshRate = Math.max(120.0f, best.getRefreshRate());
                     w.setAttributes(lp);
                     bestHz = Math.round(best.getRefreshRate());
                 }

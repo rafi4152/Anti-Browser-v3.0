@@ -20,7 +20,6 @@ public class AccountCheckerEngine {
         public String username = "";
     }
 
-    // 100% SAFE PUBLIC CHECK: Only queries public fxtwitter API using @username — NEVER sends auth_token to X!
     public static String checkPublicUserSafe(String username) {
         String u = username == null ? "" : username.trim().replace("@", "");
         if (u.isEmpty() || !u.matches("^[A-Za-z0-9_]{1,15}$")) return "CHECK";
@@ -40,7 +39,6 @@ public class AccountCheckerEngine {
         return "CHECK";
     }
 
-    // MANUAL SAFE TOKEN CHECK: Only called when user explicitly triggers it (never auto-blasted on 50 tokens!)
     public static Result checkSingleTokenSafe(String authToken, String username) {
         Result res = new Result();
         String tok = authToken == null ? "" : authToken.replace("auth_token=", "").replace(";", "").trim();

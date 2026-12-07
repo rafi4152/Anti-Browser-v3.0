@@ -36,8 +36,7 @@ public class OfflineSpintaxEngine {
             m.reset();
             while (m.find()) {
                 String[] parts = m.group(1).split("\\|");
-                String pick = parts[r.nextInt(parts.length)];
-                m.appendReplacement(sb, Matcher.quoteReplacement(pick));
+                m.appendReplacement(sb, Matcher.quoteReplacement(parts[r.nextInt(parts.length)]));
             }
             m.appendTail(sb);
             cur = sb.toString();
