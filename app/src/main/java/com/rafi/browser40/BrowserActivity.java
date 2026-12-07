@@ -61,6 +61,20 @@ import java.util.Map;
 
 public class BrowserActivity extends AppCompatActivity {
 
+    public static final String ACTION_STOP_SLOT = "com.rafi.browser40.ACTION_STOP_SLOT";
+
+    private final android.content.BroadcastReceiver stopReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String tPid = intent.getStringExtra("pid");
+            int tSlot = intent.getIntExtra("slot", -1);
+            if ((tPid != null && tPid.equals(activeLoadedPid)) || (tSlot > 0 && tSlot == getSlotNumber()) || intent.getBooleanExtra("stop_all", false)) {
+                saveSessionSnapshot();
+                if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish();
+            }
+        }
+    };
+
     private FrameLayout rootFrame, primarySlot, secondarySlot;
     private LinearLayout browserTopBar, brTabStrip, dualDividerBar;
     private TextView tvDualSecondName;
@@ -128,6 +142,9 @@ public class BrowserActivity extends AppCompatActivity {
         super.onCreate(null);
         RefreshRateHelper.forceMaxRefreshRate(this);
         setContentView(R.layout.activity_browser);
+        android.content.IntentFilter flt = new android.content.IntentFilter(ACTION_STOP_SLOT);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(stopReceiver, flt, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(stopReceiver, flt);
 
         rootFrame = findViewById(R.id.browserRootFrame);
         browserTopBar = findViewById(R.id.browserTopBar);
@@ -979,6 +996,7 @@ public class BrowserActivity extends AppCompatActivity {
     @Override protected void onPause() { super.onPause(); saveSessionSnapshot(); }
 
     @Override protected void onDestroy() {
+        try { unregisterReceiver(stopReceiver); } catch (Exception ignored) {}
         if (djAnimator != null) djAnimator.cancel();
         saveSessionSnapshot();
         for (WebView w : tabs) { try { w.destroy(); } catch (Exception ignored) {} }
