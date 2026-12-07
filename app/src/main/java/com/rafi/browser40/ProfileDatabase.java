@@ -36,8 +36,7 @@ public class ProfileDatabase {
         try {
             if (!f.exists()) return new JSONArray();
             BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String l;
+            StringBuilder sb = new StringBuilder(); String l;
             while ((l = br.readLine()) != null) sb.append(l);
             br.close();
             return new JSONArray(sb.toString());
@@ -80,23 +79,34 @@ public class ProfileDatabase {
         saveArray(new File(getDbRoot(c), "folders.json"), a);
     }
 
-    public static JSONArray loadBookmarks(Context c) {
-        File f = new File(getDbRoot(c), "bookmarks.json");
+    public static JSONArray loadTop10Sites(Context c) {
+        try {
+            BufferedReader br = new BufferedReader(new InputStreamReader(c.getAssets().open("x_config_v4.json"), "UTF-8"));
+            StringBuilder sb = new StringBuilder(); String l;
+            while ((l = br.readLine()) != null) sb.append(l);
+            br.close();
+            JSONArray a = new JSONObject(sb.toString()).optJSONArray("top_10_sites");
+            if (a != null && a.length() > 0) return a;
+        } catch (Exception ignored) {}
+        return new JSONArray();
+    }
+
+    public static JSONArray loadBookmarklets(Context c) {
+        File f = new File(getDbRoot(c), "bookmarklets.json");
         JSONArray a = loadArray(f);
         if (a.length() == 0) {
             try {
-                BufferedReader br = new BufferedReader(new InputStreamReader(c.getAssets().open("x_config_v4.json"), "UTF-8"));
-                StringBuilder sb = new StringBuilder(); String l;
-                while ((l = br.readLine()) != null) sb.append(l);
-                br.close();
-                JSONArray def = new JSONObject(sb.toString()).optJSONArray("default_bookmarks");
-                if (def != null && def.length() > 0) { saveArray(f, def); return def; }
+                a.put(new JSONObject().put("name", "🎬 X Video Card Studio (Highlighted)").put("code", "if(window.__b40Card)window.__b40Card.open();"));
+                a.put(new JSONObject().put("name", "🔑 1-Tap auth_token Login").put("code", "(()=>{let t=prompt('auth_token দাও:');if(!t)return;t=t.replace(/auth_token=/i,'').replace(/;/g,'').trim();document.cookie='auth_token='+t+'; domain=.x.com; path=/; max-age=31536000; Secure';location.href='https://x.com/home';})();"));
+                a.put(new JSONObject().put("name", "🔍 Page Card URI X-Ray").put("code", "(()=>{let m=[...new Set((document.body.innerHTML.match(/card:\\/\\/\\d{15,22}/g)||[]))];alert(m.length?m.join('\\n'):'0 cards found');})();"));
+                a.put(new JSONObject().put("name", "🧹 Hide X Signup / App Banners").put("code", "document.querySelectorAll('[data-testid=\"BottomBar\"],[data-testid=\"sheetDialog\"]').forEach(e=>e.style.display='none');"));
+                saveArray(f, a);
             } catch (Exception ignored) {}
         }
         return a;
     }
 
-    public static void saveBookmarks(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "bookmarks.json"), a); }
+    public static void saveBookmarklets(Context c, JSONArray a) { saveArray(new File(getDbRoot(c), "bookmarklets.json"), a); }
 
     public static JSONObject createNewProfile(Context c, int serial, String folder) {
         String id = "B40_" + System.currentTimeMillis() + "_" + serial + "_" + new Random().nextInt(99999);
@@ -116,6 +126,7 @@ public class ProfileDatabase {
             p.put("device_name", fp.optString("device_name"));
             p.put("chrome", fp.optString("chrome"));
             p.put("note", "");
+            p.put("created_at", bdTime());
             p.put("last_opened", "");
         } catch (Exception ignored) {}
         return p;
@@ -149,12 +160,23 @@ public class ProfileDatabase {
         try { updateProfileFields(c, id, new JSONObject().put(key, val)); } catch (Exception ignored) {}
     }
 
-    public static String exportColonFormat(List<JSONObject> list) {
+    // MULTI-FORMAT EXPORT: Colon | AuthToken | JSON | CSV
+    public static String exportMultiFormat(List<JSONObject> list, String fmt) {
+        if ("JSON".equals(fmt)) {
+            JSONArray a = new JSONArray();
+            for (JSONObject o : list) a.put(o);
+            try { return a.toString(2); } catch (Exception e) { return a.toString(); }
+        }
         StringBuilder sb = new StringBuilder();
         for (JSONObject o : list) {
             String u = o.optString("x_user", ""), pw = o.optString("x_pass", ""), tok = o.optString("auth_token", "");
-            if (tok.isEmpty() && u.isEmpty()) continue;
-            sb.append(u).append(":").append(pw).append(":").append(tok).append("\n");
+            if ("TOKEN".equals(fmt)) {
+                if (!tok.isEmpty()) sb.append("auth_token=").append(tok).append(";\n");
+            } else if ("RAW_TOKEN".equals(fmt)) {
+                if (!tok.isEmpty()) sb.append(tok).append("\n");
+            } else {
+                if (!tok.isEmpty() || !u.isEmpty()) sb.append(u).append(":").append(pw).append(":").append(tok).append("\n");
+            }
         }
         return sb.toString().trim();
     }
@@ -163,12 +185,13 @@ public class ProfileDatabase {
         File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Browser40_Exports");
         if (!dir.exists()) dir.mkdirs();
         File out = new File(dir, "Browser40_Profiles_" + System.currentTimeMillis() + ".csv");
-        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,Device\n");
+        StringBuilder sb = new StringBuilder("Name,Folder,Status,Username,Password,Email,AuthToken,Created,LastRun,Device\n");
         for (JSONObject o : list) {
             sb.append(esc(o.optString("name"))).append(",").append(esc(o.optString("folder"))).append(",")
               .append(esc(o.optString("x_status"))).append(",").append(esc(o.optString("x_user"))).append(",")
               .append(esc(o.optString("x_pass"))).append(",").append(esc(o.optString("x_email"))).append(",")
-              .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("device_name"))).append("\n");
+              .append(esc(o.optString("auth_token"))).append(",").append(esc(o.optString("created_at"))).append(",")
+              .append(esc(o.optString("last_opened"))).append(",").append(esc(o.optString("device_name"))).append("\n");
         }
         FileOutputStream fos = new FileOutputStream(out);
         fos.write(sb.toString().getBytes("UTF-8"));

@@ -1,4 +1,4 @@
-name: Build Browser 4.0 APK
+name: Build Browser 4.0 Pro APK
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Browser 4.0 Debug APK
+      - name: Build Browser 4.0 Pro APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Prepare Output APK
@@ -35,11 +35,11 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Browser_4.0.apk
           ls -lh Browser_4.0.apk
 
-      - name: Publish Browser 4.0 to GitHub Releases
+      - name: Publish Browser 4.0 Pro to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v4.0-b${{ github.run_number }}" Browser_4.0.apk \
-            --title "Browser 4.0 — X Shield Pro (Build #${{ github.run_number }})" \
-            --notes "Browser 4.0 • Industry-Grade Material 3 XML UI • 10 Isolated Multi-Process Slots (:slot1..:slot10) • Dual Multi-View (2 Profiles on 1 Screen) • Cromite C++ Bridge + Hardened Chromium • 100M+ Self-Validated Real Hardware Matrix • user:pass:authtoken Bulk Engine • Clamped Floating Controller (Light & Opacity) • 3,000+ Bengali Motivation Vault • MT Manager Moddable Assets" \
+          gh release create "v4.0-pro-b${{ github.run_number }}" Browser_4.0.apk \
+            --title "Browser 4.0 Pro — X Shield Edition (Build #${{ github.run_number }})" \
+            --notes "Browser 4.0 Pro • 120Hz Forced Smoothness • Fixed 10-Slot Multi-Process & Multi-Tab • Working Dual Multi-View • 1-Click Face Captcha Nuclear Wipe • 10 Colorful Glowing Site Cards • Safe Anti-Ban Pre-Login Checker • Global Persistent Floating Orb (Batch 35 Offline Spintax/Hooks + Highlighted Video Card) • 10,800+ Bengali Motivation Vault • Gamified Daily Points Target • Multi-Format Import/Export • MT Manager Ready" \
             --latest

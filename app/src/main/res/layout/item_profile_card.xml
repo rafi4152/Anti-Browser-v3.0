@@ -5,97 +5,154 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
     android:background="@drawable/bg_card_obsidian"
-    android:elevation="4dp"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:elevation="5dp"
+    android:orientation="vertical"
     android:padding="12dp">
 
-    <CheckBox
-        android:id="@+id/cbSelect"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="6dp"
-        android:visibility="gone" />
-
-    <ImageView
-        android:id="@+id/ivStatusIcon"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:layout_marginEnd="11dp"
-        android:background="@drawable/bg_btn_surface"
-        android:contentDescription="Status"
-        android:padding="10dp"
-        android:src="@drawable/ic_shield" />
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvProfileName"
-            android:layout_width="match_parent"
+        <CheckBox
+            android:id="@+id/cbSelect"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-condensed"
-            android:singleLine="true"
-            android:text="X-PRO 1"
-            android:textColor="@color/txt_primary"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_marginEnd="6dp"
+            android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/tvProfileStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:singleLine="true"
-            android:text="● LIVE • @username"
-            android:textColor="@color/accent_cyan"
-            android:textSize="11sp" />
+        <ImageView
+            android:id="@+id/ivStatusIcon"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_btn_surface"
+            android:contentDescription="Status"
+            android:padding="10dp"
+            android:src="@drawable/ic_shield" />
 
-        <TextView
-            android:id="@+id/tvProfileMeta"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:text="Pixel 9 • Chrome 138 • Auth Ready"
-            android:textColor="@color/txt_secondary"
-            android:textSize="10sp" />
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvProfileName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-condensed"
+                android:singleLine="true"
+                android:text="X-PRO 1"
+                android:textColor="@color/txt_primary"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvProfileStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:singleLine="true"
+                android:text="● LIVE • @username"
+                android:textColor="@color/accent_cyan"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvProfileMeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Pixel 9 • Chrome 138"
+                android:textColor="@color/txt_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnResume"
+            android:layout_width="38dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_btn_cyan"
+            android:contentDescription="Resume"
+            android:padding="9dp"
+            android:src="@drawable/ic_split"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btnLaunch"
+            android:layout_width="42dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_btn_primary"
+            android:contentDescription="Launch"
+            android:padding="10dp"
+            android:src="@drawable/ic_play" />
+
+        <ImageButton
+            android:id="@+id/btnMore"
+            android:layout_width="34dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_btn_surface"
+            android:contentDescription="More"
+            android:padding="7dp"
+            android:src="@drawable/ic_more" />
     </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/btnResume"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginEnd="5dp"
-        android:background="@drawable/bg_btn_cyan"
-        android:contentDescription="Resume"
-        android:padding="9dp"
-        android:src="@drawable/ic_split"
-        android:visibility="gone" />
+    <!-- Clean Bottom Info Bar: Created/Last Run + Auth Token + Direct Vault Button -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <ImageButton
-        android:id="@+id/btnLaunch"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:layout_marginEnd="5dp"
-        android:background="@drawable/bg_btn_primary"
-        android:contentDescription="Launch"
-        android:padding="10dp"
-        android:src="@drawable/ic_play" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-    <ImageButton
-        android:id="@+id/btnMore"
-        android:layout_width="36dp"
-        android:layout_height="42dp"
-        android:background="@drawable/bg_btn_surface"
-        android:contentDescription="More"
-        android:padding="8dp"
-        android:src="@drawable/ic_more" />
+            <TextView
+                android:id="@+id/tvTokenPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:singleLine="true"
+                android:text="🔑 No Token"
+                android:textColor="@color/accent_gold"
+                android:textSize="10.2sp" />
+
+            <TextView
+                android:id="@+id/tvTimestamps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="🕒 Created: -- • Last: Never"
+                android:textColor="@color/txt_secondary"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnCardVault"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_btn_gold"
+            android:paddingHorizontal="10dp"
+            android:text="🔑 Vault"
+            android:textAllCaps="false"
+            android:textColor="#060B16"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

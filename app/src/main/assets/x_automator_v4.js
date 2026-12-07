@@ -1,12 +1,7 @@
 (function() {
   if (window.__b40Auto) return;
 
-  let running = false;
-  let timer = null;
-  let done = 0;
-  let target = 25;
-  let action = "like";
-  let keyword = "";
+  let running = false, timer = null, done = 0, target = 25, action = "like", keyword = "";
   const seen = new WeakSet();
 
   function stop(msg) {
@@ -19,19 +14,15 @@
   function isLockedOrCaptcha() {
     const u = location.href.toLowerCase();
     if (u.includes("/account/access") || u.includes("arkoselabs") || u.includes("challenge")) return true;
-    const t = (document.body?.innerText || "").slice(0, 900).toLowerCase();
-    return t.includes("account has been locked") || t.includes("verify your identity") || t.includes("suspicious activity");
+    const t = (document.body?.innerText || "").slice(0, 950).toLowerCase();
+    return t.includes("account has been locked") || t.includes("your account is suspended") || t.includes("verify your identity");
   }
 
-  // Strict Anti-Link-Click Guard: NEVER clicks <a> or tweet body links!
   function safeClick(btn) {
     if (!btn || btn.disabled) return false;
     if (btn.tagName === "A" || (btn.closest && btn.closest("a[href^='http']"))) return false;
-    try {
-      btn.scrollIntoView({ behavior: "smooth", block: "center" });
-      btn.click();
-      return true;
-    } catch (e) { return false; }
+    try { btn.scrollIntoView({ behavior: "smooth", block: "center" }); btn.click(); return true; }
+    catch (e) { return false; }
   }
 
   function findNext() {
@@ -45,7 +36,6 @@
       const pool = ['[data-testid="like"]', '[data-testid="bookmark"]', '[data-testid$="-follow"]'];
       sel = pool[Math.floor(Math.random() * pool.length)];
     }
-
     for (const btn of document.querySelectorAll(sel)) {
       if (seen.has(btn)) continue;
       const r = btn.getBoundingClientRect();
@@ -60,9 +50,9 @@
   }
 
   function humanDelay(n) {
-    const base = 1400 + Math.floor(Math.random() * 1700);
-    const jitter = Math.floor(Math.random() * 450);
-    const pause = (n > 0 && n % 6 === 0) ? (3300 + Math.floor(Math.random() * 2700)) : 0;
+    const base = 1350 + Math.floor(Math.random() * 1650);
+    const jitter = Math.floor(Math.random() * 480);
+    const pause = (n > 0 && n % 6 === 0) ? (3200 + Math.floor(Math.random() * 2800)) : 0;
     return base + jitter + pause;
   }
 
@@ -74,15 +64,16 @@
       return;
     }
     if (done >= target) {
+      if (window.B40Bridge) window.B40Bridge.awardPoints(25, "Anti-Bot " + action + " x" + done);
       stop("🎉 সম্পন্ন! মোট " + done + "/" + target + " সফল ✅");
       return;
     }
     const st = document.getElementById("_b40_st");
     const btn = findNext();
     if (!btn) {
-      window.scrollBy({ top: 380 + Math.floor(Math.random() * 320), behavior: "smooth" });
+      window.scrollBy({ top: 360 + Math.floor(Math.random() * 340), behavior: "smooth" });
       if (st) st.textContent = `👀 নতুন পোস্ট লোড হচ্ছে... (${done}/${target})`;
-      timer = setTimeout(step, 1600 + Math.floor(Math.random() * 900));
+      timer = setTimeout(step, 1550 + Math.floor(Math.random() * 900));
       return;
     }
     seen.add(btn);
@@ -102,9 +93,8 @@
     action = mode || "like";
     let box = document.getElementById("_b40_pop");
     if (!box) {
-      box = document.createElement("div");
-      box.id = "_b40_pop";
-      box.style.cssText = "position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2147483647;width:284px;background:#0C1221;color:#F8FAFC;border:1.5px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-family:system-ui,sans-serif;font-size:11.5px;";
+      box = document.createElement("div"); box.id = "_b40_pop";
+      box.style.cssText = "position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2147483647;width:288px;background:#0B1222;color:#F8FAFC;border:1.8px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 14px 36px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
       box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <b id="_b40_ttl" style="color:#00E5FF;font-size:12.5px;">⚡ X Anti-Bot Runner</b>
@@ -141,7 +131,7 @@
     document.getElementById("_b40_ttl").textContent = "⚡ " + (title || "X Anti-Bot Runner");
   }
 
-  // Passive @username auto-detect for Profile sync!
+  // Passive Own @Username + Suspended Detector + Smooth Video Preload Helper
   setTimeout(() => {
     try {
       const a = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
@@ -151,7 +141,7 @@
       }
       if (isLockedOrCaptcha() && window.B40Bridge) window.B40Bridge.onAccountSuspended();
     } catch (e) {}
-  }, 2200);
+  }, 2000);
 
   window.__b40Auto = { open, stop };
 })();

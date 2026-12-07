@@ -13,9 +13,7 @@ public class Browser40App extends Application {
                 String proc = Application.getProcessName();
                 if (proc != null && proc.contains(":")) {
                     String suffix = proc.substring(proc.lastIndexOf(':') + 1).replaceAll("[^a-zA-Z0-9_]", "_");
-                    if (!suffix.isEmpty()) {
-                        WebView.setDataDirectorySuffix("b40_" + suffix);
-                    }
+                    if (!suffix.isEmpty()) WebView.setDataDirectorySuffix("b40_" + suffix);
                 }
             } catch (Throwable ignored) {}
         }

@@ -1,5 +1,8 @@
 package com.rafi.browser40;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -13,11 +16,32 @@ public class AccountCheckerEngine {
     private static final String X_BEARER = "Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
 
     public static class Result {
-        public String status = "CHECK"; // LIVE, SUSPENDED, CHECK
+        public String status = "CHECK";
         public String username = "";
     }
 
-    public static Result checkTokenOrUser(String authToken, String username) {
+    // 100% SAFE PUBLIC CHECK: Only queries public fxtwitter API using @username — NEVER sends auth_token to X!
+    public static String checkPublicUserSafe(String username) {
+        String u = username == null ? "" : username.trim().replace("@", "");
+        if (u.isEmpty() || !u.matches("^[A-Za-z0-9_]{1,15}$")) return "CHECK";
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://api.fxtwitter.com/" + u).openConnection();
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; Browser40Check/4.0)");
+            c.setConnectTimeout(5500); c.setReadTimeout(5500);
+            int code = c.getResponseCode();
+            if (code == 404 || code == 403 || code == 410) return "SUSPENDED";
+            if (code == 200) {
+                JSONObject j = new JSONObject(readSafe(c.getInputStream()));
+                JSONObject usr = j.optJSONObject("user");
+                if (j.optInt("code", 0) == 200 && usr != null && usr.optString("screen_name", "").equalsIgnoreCase(u)) return "LIVE";
+                return "SUSPENDED";
+            }
+        } catch (Exception ignored) {}
+        return "CHECK";
+    }
+
+    // MANUAL SAFE TOKEN CHECK: Only called when user explicitly triggers it (never auto-blasted on 50 tokens!)
+    public static Result checkSingleTokenSafe(String authToken, String username) {
         Result res = new Result();
         String tok = authToken == null ? "" : authToken.replace("auth_token=", "").replace(";", "").trim();
         String u = username == null ? "" : username.trim().replace("@", "");
@@ -56,7 +80,7 @@ public class AccountCheckerEngine {
                         String sn = new JSONObject(body).optString("screen_name", "").trim();
                         if (!sn.isEmpty()) {
                             res.username = sn;
-                            res.status = "SUSPENDED".equals(checkPublicUser(sn)) ? "SUSPENDED" : "LIVE";
+                            res.status = "SUSPENDED".equals(checkPublicUserSafe(sn)) ? "SUSPENDED" : "LIVE";
                             return res;
                         }
                     } else if (code == 401 || code == 403 || body.contains("\"code\":64") || body.contains("\"code\":326") || body.toLowerCase().contains("suspended")) {
@@ -69,41 +93,35 @@ public class AccountCheckerEngine {
 
         if (!u.isEmpty()) {
             res.username = u;
-            res.status = checkPublicUser(u);
+            res.status = checkPublicUserSafe(u);
         }
         return res;
     }
 
-    public static String checkPublicUser(String username) {
-        String u = username == null ? "" : username.trim().replace("@", "");
-        if (u.isEmpty() || !u.matches("^[A-Za-z0-9_]{1,15}$")) return "SUSPENDED";
-        try {
-            HttpURLConnection c = (HttpURLConnection) new URL("https://api.fxtwitter.com/" + u).openConnection();
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; Browser40Check/4.0)");
-            c.setConnectTimeout(5500); c.setReadTimeout(5500);
-            int code = c.getResponseCode();
-            if (code == 404 || code == 403 || code == 410) return "SUSPENDED";
-            if (code == 200) {
-                JSONObject j = new JSONObject(readSafe(c.getInputStream()));
-                JSONObject usr = j.optJSONObject("user");
-                if (j.optInt("code", 0) == 200 && usr != null && usr.optString("screen_name", "").equalsIgnoreCase(u)) return "LIVE";
-                return "SUSPENDED";
-            }
-        } catch (Exception ignored) {}
-        return "CHECK";
-    }
-
-    public static String fetchLiveIpSummary() {
+    public static String fetchLiveIpAndLog(Context ctx) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL("http://ip-api.com/json/?fields=status,country,city,query,isp,mobile,proxy").openConnection();
             c.setConnectTimeout(6000); c.setReadTimeout(6000);
             JSONObject j = new JSONObject(readSafe(c.getInputStream()));
             if ("success".equalsIgnoreCase(j.optString("status"))) {
-                return "📡 Live IP: " + j.optString("query")
+                String ip = j.optString("query");
+                SharedPreferences sp = ctx.getSharedPreferences("BROWSER_40_PREFS", Context.MODE_PRIVATE);
+                String prev = sp.getString("last_ip", "");
+                String warn = prev.isEmpty() ? "🆕 প্রথম IP রেকর্ড হয়েছে" : (prev.equals(ip) ? "⚠️ সতর্কতা: আগের একই IP (" + ip + ") — Airplane Mode ON/OFF দাও!" : "✅ ফ্রেশ নতুন IP (" + prev + " → " + ip + ")");
+                sp.edit().putString("last_ip", ip).apply();
+                try {
+                    JSONArray arr = new JSONArray(sp.getString("ip_hist_30", "[]"));
+                    JSONArray next = new JSONArray();
+                    next.put(ProfileDatabase.bdTime() + " • " + ip + " (" + j.optString("city") + ")");
+                    for (int i = 0; i < Math.min(arr.length(), 29); i++) next.put(arr.get(i));
+                    sp.edit().putString("ip_hist_30", next.toString()).apply();
+                } catch (Exception ignored) {}
+                return "📡 Live IP: " + ip
                     + "\n🌍 Location: " + j.optString("city") + ", " + j.optString("country")
                     + "\n📶 ISP: " + j.optString("isp")
-                    + "\n📱 Mobile Carrier IP: " + (j.optBoolean("mobile") ? "✅ YES (X-Safe!)" : "Wi-Fi/Broadband")
-                    + "\n🛡️ Flagged Proxy: " + (j.optBoolean("proxy") ? "⚠️ YES" : "✅ NO (Clean)");
+                    + "\n📱 Mobile Carrier: " + (j.optBoolean("mobile") ? "✅ YES (Best for X!)" : "Wi-Fi/Broadband")
+                    + "\n🛡️ Flagged Proxy: " + (j.optBoolean("proxy") ? "⚠️ YES" : "✅ NO (Clean)")
+                    + "\n\n" + warn;
             }
         } catch (Exception e) { return "⚠️ IP চেক এরর: " + e.getMessage(); }
         return "⚠️ IP লোড হয়নি";
@@ -113,8 +131,7 @@ public class AccountCheckerEngine {
         if (is == null) return "";
         try {
             BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String l;
+            StringBuilder sb = new StringBuilder(); String l;
             while ((l = br.readLine()) != null) sb.append(l);
             br.close();
             return sb.toString();

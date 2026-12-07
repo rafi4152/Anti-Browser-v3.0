@@ -7,6 +7,7 @@
     if (armed && cardUri && x && x.variables && "tweet_text" in x.variables) {
       x.variables.card_uri = cardUri; armed = false;
       const s = document.getElementById("_b40c_st"); if (s) s.textContent = "✅ HOOKED: " + cardUri;
+      if (window.B40Bridge) window.B40Bridge.awardPoints(30, "X Video Card Post");
     }
     return origStr.apply(this, arguments);
   };
@@ -24,19 +25,19 @@
     let b = document.getElementById("_b40c_box");
     if (!b) {
       b = document.createElement("div"); b.id = "_b40c_box";
-      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:280px;background:#0C1221;color:#F8FAFC;border:1.5px solid #8B5CF6;border-radius:15px;padding:12px;box-shadow:0 14px 36px rgba(0,0,0,0.95);font-family:system-ui,sans-serif;font-size:11.5px;";
+      b.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;width:288px;background:linear-gradient(145deg,#2E1065,#0B1222);color:#F8FAFC;border:2px solid #00E5FF;border-radius:16px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.96);font-family:system-ui,sans-serif;font-size:11.5px;";
       b.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-          <b style="color:#A855F7;">🎬 X Video Card Studio</b>
+          <b style="color:#00E5FF;font-size:13px;">🎬 X Video Card Studio (Highlighted)</b>
           <span id="_b40c_x" style="color:#EF4444;font-weight:900;cursor:pointer;padding:2px 7px;">✕</span>
         </div>
         <div style="display:flex;gap:5px;margin-bottom:6px;">
-          <input id="_b40c_uri" placeholder="card://..." style="flex:1;background:#111A2E;color:#10B981;border:1px solid #263B59;border-radius:7px;padding:6px;font-size:11px;">
-          <button id="_b40c_scan" style="background:#0EA5E9;color:#060B16;border:0;border-radius:7px;padding:6px 9px;font-weight:800;">XRay</button>
+          <input id="_b40c_uri" placeholder="card://..." style="flex:1;background:#111A2E;color:#10B981;border:1px solid #38BDF8;border-radius:8px;padding:6px;font-size:11px;">
+          <button id="_b40c_scan" style="background:#00E5FF;color:#060B16;border:0;border-radius:8px;padding:6px 10px;font-weight:900;">XRay</button>
         </div>
-        <textarea id="_b40c_cap" placeholder="ক্যাপশন ({Watch|Full} clip 🔥)" style="width:100%;box-sizing:border-box;height:52px;background:#111A2E;color:#fff;border:1px solid #263B59;border-radius:7px;padding:6px;margin-bottom:6px;font-size:11.5px;"></textarea>
-        <label style="display:block;margin-bottom:7px;color:#94A3B8;font-size:11px;"><input type="checkbox" id="_b40c_pin"> পোস্টের পর অটো-পিন (Auto Pin)</label>
-        <button id="_b40c_go" style="width:100%;background:linear-gradient(135deg,#8B5CF6,#00E5FF);color:#060B16;border:0;border-radius:8px;padding:8px;font-weight:900;">🚀 AUTO CARD POST</button>
+        <textarea id="_b40c_cap" placeholder="ক্যাপশন ({Watch|Full} clip 🔥)" style="width:100%;box-sizing:border-box;height:54px;background:#111A2E;color:#fff;border:1px solid #263B59;border-radius:8px;padding:6px;margin-bottom:6px;font-size:11.5px;"></textarea>
+        <label style="display:block;margin-bottom:7px;color:#CBD5E1;font-size:11px;"><input type="checkbox" id="_b40c_pin"> পোস্টের পর অটো-পিন (Auto Pin)</label>
+        <button id="_b40c_go" style="width:100%;background:linear-gradient(135deg,#10B981,#00E5FF);color:#060B16;border:0;border-radius:9px;padding:9px;font-weight:900;">🚀 AUTO CARD POST</button>
         <div id="_b40c_st" style="color:#F59E0B;font-size:10.5px;margin-top:6px;text-align:center;">XRay চেপে card:// ধরো বা পেস্ট করো</div>
       `;
       document.body.appendChild(b);

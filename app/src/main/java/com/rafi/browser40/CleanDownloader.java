@@ -38,13 +38,10 @@ public class CleanDownloader {
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
-            if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new NotificationChannel(CH_ID, "Browser 4.0 Downloads", NotificationManager.IMPORTANCE_HIGH));
-            }
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CH_ID, "Browser 4.0 Downloads", NotificationManager.IMPORTANCE_HIGH));
             Notification.Builder b = (Build.VERSION.SDK_INT >= 26) ? new Notification.Builder(c, CH_ID) : new Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-             .setContentTitle(title).setContentText(msg)
-             .setOngoing(ongoing).setAutoCancel(!ongoing);
+             .setContentTitle(title).setContentText(msg).setOngoing(ongoing).setAutoCancel(!ongoing);
             nm.notify(id, b.build());
         } catch (Throwable ignored) {}
     }
@@ -61,6 +58,8 @@ public class CleanDownloader {
         final int nid = (int) (System.currentTimeMillis() % 100000);
 
         notifyUser(c, nid, "📥 ডাউনলোড হচ্ছে (Browser 4.0)", safeName, true);
+        DailyPointsEngine.award(c, 10, "Clean Media Download");
+
         new Thread(() -> {
             try {
                 File dir = resolveDir();

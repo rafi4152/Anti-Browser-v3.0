@@ -7,7 +7,7 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <!-- Clean Industry Top App Bar -->
+    <!-- Industry Top App Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="60dp"
@@ -18,10 +18,10 @@
         android:paddingHorizontal="14dp">
 
         <ImageView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:src="@drawable/ic_browser40_logo"
-            android:contentDescription="Logo" />
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:contentDescription="Logo"
+            android:src="@drawable/ic_browser40_logo" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-condensed"
-                android:text="Browser 4.0"
+                android:text="Browser 4.0 Pro"
                 android:textColor="@color/txt_primary"
                 android:textSize="17sp"
                 android:textStyle="bold" />
@@ -43,9 +43,9 @@
                 android:id="@+id/tvEngineBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="X-Shield Pro • Clean Native"
+                android:text="X-Shield • 120Hz • 0/500 pts"
                 android:textColor="@color/accent_cyan"
-                android:textSize="10.5sp" />
+                android:textSize="10.2sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -61,8 +61,8 @@
             <ImageView
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:src="@drawable/ic_trash"
-                android:contentDescription="Trash" />
+                android:contentDescription="Trash"
+                android:src="@drawable/ic_trash" />
 
             <TextView
                 android:id="@+id/tvTrashCount"
@@ -87,8 +87,8 @@
             <ImageView
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:src="@drawable/ic_bulk"
-                android:contentDescription="Bulk" />
+                android:contentDescription="Bulk"
+                android:src="@drawable/ic_bulk" />
 
             <TextView
                 android:id="@+id/tvBulkLabel"
@@ -102,7 +102,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Hidden Bulk Action Bar (Shown only in Bulk Select Mode) -->
+    <!-- Hidden Bulk Action Bar -->
     <LinearLayout
         android:id="@+id/bulkActionBar"
         android:layout_width="match_parent"
@@ -132,7 +132,7 @@
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_btn_primary"
             android:paddingHorizontal="10dp"
-            android:text="▶ ১০টা রান"
+            android:text="▶ ব্যাচ রান"
             android:textAllCaps="false"
             android:textColor="#060B16"
             android:textSize="11.5sp"
@@ -144,14 +144,14 @@
             android:layout_height="36dp"
             android:layout_weight="1"
             android:background="@drawable/bg_btn_cyan"
-            android:text="⚡ বাল্ক অ্যাকশন (0)"
+            android:text="⚡ বাল্ক এডিট (0)"
             android:textAllCaps="false"
             android:textColor="#060B16"
             android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Main Content Switcher: Profiles Container vs Control Hub Container -->
+    <!-- Main Tab Views -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -164,27 +164,27 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:paddingHorizontal="12dp"
-            android:paddingTop="10dp">
+            android:paddingTop="9dp">
 
-            <!-- Compact Stats Strip -->
+            <!-- Compact Stats + Filter Strip -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="9dp"
+                android:layout_marginBottom="8dp"
                 android:orientation="horizontal">
 
                 <LinearLayout
                     android:id="@+id/statTotal"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="3dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_btn_surface"
+                    android:background="@drawable/bg_card_cyan"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:paddingVertical="7dp">
                     <TextView android:id="@+id/tvStatTotal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0" android:textColor="@color/accent_cyan" android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Total" android:textColor="@color/txt_secondary" android:textSize="9.5sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="All" android:textColor="@color/txt_primary" android:textSize="9.5sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -193,12 +193,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_btn_surface"
+                    android:background="@drawable/bg_card_emerald"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:paddingVertical="7dp">
                     <TextView android:id="@+id/tvStatRunning" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0/10" android:textColor="@color/accent_green" android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Active" android:textColor="@color/txt_secondary" android:textSize="9.5sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Active" android:textColor="@color/txt_primary" android:textSize="9.5sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -207,30 +207,30 @@
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_btn_surface"
+                    android:background="@drawable/bg_card_gold"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:paddingVertical="7dp">
-                    <TextView android:id="@+id/tvStatLive" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0" android:textColor="#34D399" android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Live" android:textColor="@color/txt_secondary" android:textSize="9.5sp" />
+                    <TextView android:id="@+id/tvStatLive" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0" android:textColor="@color/accent_gold" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Live" android:textColor="@color/txt_primary" android:textSize="9.5sp" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/statBanned"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginStart="3dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_btn_surface"
+                    android:background="@drawable/bg_card_pink"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:paddingVertical="7dp">
-                    <TextView android:id="@+id/tvStatBanned" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0" android:textColor="@color/accent_red" android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dead" android:textColor="@color/txt_secondary" android:textSize="9.5sp" />
+                    <TextView android:id="@+id/tvStatBanned" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="monospace" android:text="0" android:textColor="#FB7185" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dead" android:textColor="@color/txt_primary" android:textSize="9.5sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Search + Bulk Folder Manager Row -->
+            <!-- Search + Bulk Folder + Quick Batch Launch Row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
@@ -244,7 +244,7 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:background="@drawable/bg_input_dark"
-                    android:hint="সার্চ করো (@user, নাম, ট্যাগ)..."
+                    android:hint="সার্চ (@user, নাম, টোকেন, নোট)..."
                     android:paddingHorizontal="12dp"
                     android:singleLine="true"
                     android:textColor="@color/txt_primary"
@@ -267,7 +267,7 @@
                     android:layout_height="44dp"
                     android:layout_marginStart="6dp"
                     android:background="@drawable/bg_btn_primary"
-                    android:contentDescription="Quick 10 Launch"
+                    android:contentDescription="Batch Launch"
                     android:padding="10dp"
                     android:src="@drawable/ic_bolt" />
             </LinearLayout>
@@ -286,7 +286,7 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <!-- 60-120fps Hardware-Accelerated RecyclerView -->
+            <!-- 120fps Hardware-Accelerated RecyclerView -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvProfiles"
                 android:layout_width="match_parent"
@@ -296,7 +296,7 @@
                 android:paddingBottom="16dp" />
         </LinearLayout>
 
-        <!-- TAB 1: MOTIVATION VAULT (3,000+ Quotes) -->
+        <!-- TAB 1: 10,800+ MOTIVATION + DAILY POINTS GAMIFIED VAULT -->
         <ScrollView
             android:id="@+id/viewMotivation"
             android:layout_width="match_parent"
@@ -310,7 +310,7 @@
                 android:orientation="vertical" />
         </ScrollView>
 
-        <!-- TAB 2: CONTROL HUB (All Engine, Cromite, Dual-View, Bulk & Optional Tools) -->
+        <!-- TAB 2: CONTROL HUB (10 Colorful X Sites, Dual-View, Cromite, Stealth, Bulk Global, SIM IP) -->
         <ScrollView
             android:id="@+id/viewControlHub"
             android:layout_width="match_parent"
@@ -325,7 +325,7 @@
         </ScrollView>
     </FrameLayout>
 
-    <!-- Sleek Industry 4-Item Bottom Navigation -->
+    <!-- Industry 4-Item Bottom Navigation -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="62dp"
@@ -343,7 +343,7 @@
             android:background="@drawable/bg_btn_surface"
             android:gravity="center"
             android:orientation="vertical">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_shield" android:contentDescription="Profiles" />
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="Profiles" android:src="@drawable/ic_shield" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Profiles" android:textColor="@color/accent_cyan" android:textSize="10sp" android:textStyle="bold" />
         </LinearLayout>
 
@@ -355,8 +355,8 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_bolt" android:contentDescription="Fire" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3K+ ফায়ার" android:textColor="@color/txt_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="10K Fire" android:src="@drawable/ic_bolt" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10K+ ফায়ার" android:textColor="@color/txt_secondary" android:textSize="10sp" android:textStyle="bold" />
         </LinearLayout>
 
         <ImageButton
@@ -377,7 +377,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_tune" android:contentDescription="Hub" />
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="Hub" android:src="@drawable/ic_tune" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Control Hub" android:textColor="@color/txt_secondary" android:textSize="10sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

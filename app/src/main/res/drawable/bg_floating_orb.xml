@@ -2,7 +2,7 @@
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#66FFFFFF">
     <item>
         <shape android:shape="oval">
-            <gradient android:angle="315" android:startColor="#00E5FF" android:endColor="#10B981" />
+            <gradient android:angle="315" android:startColor="#00E5FF" android:endColor="#8B5CF6" />
             <stroke android:width="2dp" android:color="#FFFFFF" />
         </shape>
     </item>

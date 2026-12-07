@@ -17,13 +17,12 @@ public class CredentialParser {
     private static final Pattern AUTH_KV = Pattern.compile("auth_token=([A-Za-z0-9_-]{24,80})");
     private static final Pattern HEX_TOK = Pattern.compile("\\b([a-fA-F0-9]{32,48})\\b");
 
-    // STRICT COLON PARSER: user:pass:authtoken | user:pass:email:authtoken | auth_token=... | standalone token
     public static Parsed parseLine(String raw) {
         Parsed out = new Parsed();
         if (raw == null || raw.trim().isEmpty()) return out;
         String s = raw.trim();
 
-        // 1. JSON array cookies
+        // 1. JSON cookie array
         if (s.startsWith("[")) {
             out.cookieHeader = s;
             Matcher m = Pattern.compile("\"name\"\\s*:\\s*\"auth_token\"[^}]*\"value\"\\s*:\\s*\"([^\"]+)\"").matcher(s);
@@ -31,7 +30,17 @@ public class CredentialParser {
             return out;
         }
 
-        // 2. Cookie header with auth_token=
+        // 2. Netscape cookie line
+        if (s.contains("\t") && s.split("\t").length >= 7) {
+            String[] cols = s.split("\t");
+            if ("auth_token".equals(cols[5].trim())) {
+                out.authToken = cols[6].trim();
+                out.cookieHeader = "auth_token=" + out.authToken + ";";
+                return out;
+            }
+        }
+
+        // 3. Header with auth_token=xxxx
         Matcher mkv = AUTH_KV.matcher(s);
         if (mkv.find()) {
             out.authToken = mkv.group(1).trim();
@@ -39,7 +48,7 @@ public class CredentialParser {
             return out;
         }
 
-        // 3. Colon / Pipe / Tab separated: user:pass:authtoken (PRIMARY FORMAT!)
+        // 4. Colon / Pipe / Semicolon / Space delimited: user:pass:token | user:pass:email:token
         if (s.contains(":") || s.contains("|") || s.contains("\t")) {
             String[] parts = s.split("[:|\\t]+");
             if (parts.length == 3) {
@@ -62,7 +71,7 @@ public class CredentialParser {
             return out;
         }
 
-        // 4. Standalone raw auth_token
+        // 5. Standalone raw auth_token
         String stripped = s.replace(";", "").replace("\"", "").trim();
         if (stripped.matches("^[A-Za-z0-9_-]{28,64}$")) {
             out.authToken = stripped;
@@ -70,7 +79,7 @@ public class CredentialParser {
             return out;
         }
 
-        // 5. Fallback hex extraction
+        // 6. Fallback hex extraction from messy paste
         Matcher mh = HEX_TOK.matcher(s);
         if (mh.find()) {
             out.authToken = mh.group(1);

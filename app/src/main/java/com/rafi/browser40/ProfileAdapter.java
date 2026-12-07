@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -22,10 +23,16 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
     public interface Listener {
         void onLaunch(JSONObject profile);
         void onStop(JSONObject profile);
+        void onVault(JSONObject profile);
         void onMore(JSONObject profile);
         void onToggleSelect(String pid, boolean checked);
         void onLongPress(String pid);
     }
+
+    private static final int[] JEWEL_BGS = {
+        R.drawable.bg_card_cyan, R.drawable.bg_card_emerald, R.drawable.bg_card_purple,
+        R.drawable.bg_card_blue, R.drawable.bg_card_gold, R.drawable.bg_card_pink
+    };
 
     private final Context ctx;
     private final Listener listener;
@@ -48,16 +55,15 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
 
     private void bounce(View v) {
         if (!ConfigStore.isBounceAnim(ctx) || v == null) return;
-        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(65).withEndAction(() ->
-            v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+        v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(55).withEndAction(() ->
+            v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
         ).start();
     }
 
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View v = LayoutInflater.from(ctx).inflate(R.layout.item_profile_card, parent, false);
-        return new VH(v);
+        return new VH(LayoutInflater.from(ctx).inflate(R.layout.item_profile_card, parent, false));
     }
 
     @Override
@@ -69,8 +75,10 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         final String st = p.optString("x_status", "NEW");
         final String dev = p.optString("device_name", "Real Android");
         final String chr = p.optString("chrome", "138");
-        final boolean hasTok = !p.optString("auth_token", "").isEmpty();
-        final boolean isRunning = SlotManager.isRunning(pid);
+        final String tok = p.optString("auth_token", "");
+        final String created = p.optString("created_at", "--");
+        final String lastOp = p.optString("last_opened", "");
+        final boolean isRunning = SlotManager.isRunning(ctx, pid);
         final boolean isBanned = "SUSPENDED".equals(st) || "DEAD".equals(st);
 
         if (isBanned) {
@@ -79,25 +87,34 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.tvStatus.setText("● BANNED / SUSPENDED" + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor(Color.parseColor("#FECACA"));
             h.tvMeta.setTextColor(Color.parseColor("#FCA5A5"));
+            h.tvToken.setTextColor(Color.parseColor("#FFE4E6"));
+            h.tvTimestamps.setTextColor(Color.parseColor("#FCA5A5"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_danger);
         } else if (isRunning) {
             h.cardRoot.setBackgroundResource(R.drawable.bg_card_running);
             h.tvName.setTextColor(Color.WHITE);
             h.tvStatus.setText("● RUNNING" + (user.isEmpty() ? "" : (" • @" + user)));
-            h.tvStatus.setTextColor(Color.parseColor("#10B981"));
+            h.tvStatus.setTextColor(Color.parseColor("#00FF9D"));
             h.tvMeta.setTextColor(Color.parseColor("#CBD5E1"));
+            h.tvToken.setTextColor(Color.parseColor("#FDE68A"));
+            h.tvTimestamps.setTextColor(Color.parseColor("#94A3B8"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_primary);
         } else {
-            h.cardRoot.setBackgroundResource(R.drawable.bg_card_obsidian);
+            h.cardRoot.setBackgroundResource(JEWEL_BGS[position % JEWEL_BGS.length]);
             h.tvName.setTextColor(Color.WHITE);
             h.tvStatus.setText(("LIVE".equals(st) ? "● LIVE" : "● READY") + (user.isEmpty() ? "" : (" • @" + user)));
             h.tvStatus.setTextColor(Color.parseColor("LIVE".equals(st) ? "#34D399" : "#00E5FF"));
-            h.tvMeta.setTextColor(Color.parseColor("#94A3B8"));
+            h.tvMeta.setTextColor(Color.parseColor("#CBD5E1"));
+            h.tvToken.setTextColor(Color.parseColor("#F59E0B"));
+            h.tvTimestamps.setTextColor(Color.parseColor("#94A3B8"));
             h.ivStatus.setBackgroundResource(R.drawable.bg_btn_surface);
         }
 
-        h.tvName.setText(name);
-        h.tvMeta.setText(dev + " • Chrome " + chr + (hasTok ? " • 🔑 Auth" : ""));
+        h.tvName.setText((p.optBoolean("pinned", false) ? "📌 " : "") + name);
+        h.tvMeta.setText(dev + " • Chrome " + chr + " • " + p.optString("folder", "X Main"));
+        String shortTok = tok.isEmpty() ? "🔑 No Token" : ("🔑 " + (tok.length() > 14 ? tok.substring(0, 14) + "..." : tok));
+        h.tvToken.setText(shortTok);
+        h.tvTimestamps.setText("🕒 তৈরি: " + created + (lastOp.isEmpty() ? "" : (" • রান: " + lastOp)));
 
         h.cbSelect.setOnCheckedChangeListener(null);
         if (selectMode) {
@@ -123,6 +140,7 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             h.btnLaunch.setOnClickListener(v -> { bounce(v); listener.onLaunch(p); });
         }
 
+        h.btnVault.setOnClickListener(v -> { bounce(v); listener.onVault(p); });
         h.btnMore.setOnClickListener(v -> { bounce(v); listener.onMore(p); });
         h.cardRoot.setOnLongClickListener(v -> { listener.onLongPress(pid); return true; });
     }
@@ -134,8 +152,9 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
         LinearLayout cardRoot;
         CheckBox cbSelect;
         ImageView ivStatus;
-        TextView tvName, tvStatus, tvMeta;
+        TextView tvName, tvStatus, tvMeta, tvToken, tvTimestamps;
         ImageButton btnResume, btnLaunch, btnMore;
+        Button btnVault;
 
         VH(@NonNull View v) {
             super(v);
@@ -145,9 +164,12 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.VH> {
             tvName = v.findViewById(R.id.tvProfileName);
             tvStatus = v.findViewById(R.id.tvProfileStatus);
             tvMeta = v.findViewById(R.id.tvProfileMeta);
+            tvToken = v.findViewById(R.id.tvTokenPreview);
+            tvTimestamps = v.findViewById(R.id.tvTimestamps);
             btnResume = v.findViewById(R.id.btnResume);
             btnLaunch = v.findViewById(R.id.btnLaunch);
             btnMore = v.findViewById(R.id.btnMore);
+            btnVault = v.findViewById(R.id.btnCardVault);
         }
     }
 }

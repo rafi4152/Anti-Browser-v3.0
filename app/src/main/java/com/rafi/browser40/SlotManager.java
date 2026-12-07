@@ -2,19 +2,40 @@ package com.rafi.browser40;
 
 import android.content.Context;
 import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 
 public class SlotManager {
-    private static final LinkedHashMap<String, JSONObject> RUNNING = new LinkedHashMap<>();
-    private static final Map<String, Integer> PID_SLOT = new HashMap<>();
-    private static final Map<Integer, String> SLOT_PID = new HashMap<>();
 
-    public static synchronized boolean isRunning(String pid) { return pid != null && RUNNING.containsKey(pid); }
-    public static synchronized int count() { return RUNNING.size(); }
+    private static File stateFile(Context c) {
+        return new File(ProfileDatabase.getDbRoot(c), "slots_state.json");
+    }
+
+    private static synchronized JSONObject loadMap(Context c) {
+        try {
+            File f = stateFile(c);
+            if (!f.exists()) return new JSONObject();
+            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            StringBuilder sb = new StringBuilder(); String l;
+            while ((l = br.readLine()) != null) sb.append(l);
+            br.close();
+            return new JSONObject(sb.toString());
+        } catch (Exception e) { return new JSONObject(); }
+    }
+
+    private static synchronized void saveMap(Context c, JSONObject obj) {
+        try {
+            FileOutputStream fos = new FileOutputStream(stateFile(c));
+            fos.write(obj.toString().getBytes("UTF-8"));
+            fos.close();
+        } catch (Exception ignored) {}
+    }
 
     public static Class<?> getSlotClass(int slot) {
         switch (slot) {
@@ -32,44 +53,64 @@ public class SlotManager {
         }
     }
 
+    public static synchronized boolean isRunning(Context c, String pid) {
+        if (pid == null || pid.isEmpty()) return false;
+        return loadMap(c).has(pid);
+    }
+
+    public static synchronized int count(Context c) {
+        return loadMap(c).length();
+    }
+
     public static synchronized int allocateSlot(Context c, JSONObject profile) {
         if (profile == null) return -1;
         String pid = profile.optString("id", "").trim();
         if (pid.isEmpty()) return -1;
-        if (PID_SLOT.containsKey(pid)) {
-            RUNNING.put(pid, profile);
-            return PID_SLOT.get(pid);
+        JSONObject map = loadMap(c);
+        if (map.has(pid)) return map.optInt(pid, 1);
+
+        boolean[] used = new boolean[11];
+        Iterator<String> it = map.keys();
+        while (it.hasNext()) {
+            int s = map.optInt(it.next(), -1);
+            if (s >= 1 && s <= 10) used[s] = true;
         }
-        if (RUNNING.size() >= 10) return -1;
-        int chosen = -1;
+        int freeSlot = -1;
         for (int s = 1; s <= 10; s++) {
-            if (!SLOT_PID.containsKey(s)) { chosen = s; break; }
+            if (!used[s]) { freeSlot = s; break; }
         }
-        if (chosen < 1) return -1;
-        String now = ProfileDatabase.bdTime();
+        if (freeSlot < 1) return -1;
+
         try {
+            map.put(pid, freeSlot);
+            saveMap(c, map);
+            String now = ProfileDatabase.bdTime();
             profile.put("last_opened", now);
             ProfileDatabase.updateProfileField(c, pid, "last_opened", now);
         } catch (Exception ignored) {}
-        PID_SLOT.put(pid, chosen);
-        SLOT_PID.put(chosen, pid);
-        RUNNING.put(pid, profile);
-        return chosen;
+        return freeSlot;
     }
 
-    public static synchronized int stopAndGetSlot(String pid) {
-        if (pid == null) return -1;
-        RUNNING.remove(pid);
-        Integer s = PID_SLOT.remove(pid);
-        if (s != null) { SLOT_PID.remove(s); return s; }
-        return -1;
+    public static synchronized int stopAndGetSlot(Context c, String pid) {
+        if (pid == null || pid.isEmpty()) return -1;
+        JSONObject map = loadMap(c);
+        int s = map.optInt(pid, -1);
+        if (s > 0) {
+            map.remove(pid);
+            saveMap(c, map);
+        }
+        return s;
     }
 
-    public static synchronized void stopAll() {
-        RUNNING.clear(); PID_SLOT.clear(); SLOT_PID.clear();
+    public static synchronized void stopAll(Context c) {
+        saveMap(c, new JSONObject());
     }
 
-    public static synchronized List<JSONObject> getRunningList() {
-        return new ArrayList<>(RUNNING.values());
+    public static synchronized List<String> getRunningPids(Context c) {
+        List<String> out = new ArrayList<>();
+        JSONObject map = loadMap(c);
+        Iterator<String> it = map.keys();
+        while (it.hasNext()) out.add(it.next());
+        return out;
     }
 }

@@ -1,68 +1,65 @@
 {
-  "app_name": "Browser 4.0",
-  "version": "4.0",
-  "default_zoom_pct": 85,
-  "default_start_url": "https://x.com/home",
-  "default_bookmarks": [
+  "version": "4.0-Pro",
+  "top_10_sites": [
     {
-      "title": "𝕏 Home",
-      "url": "https://x.com/home"
+      "title": "📢 X Ads Manager",
+      "sub": "ads.x.com",
+      "url": "https://ads.x.com/",
+      "color": "purple"
     },
     {
-      "title": "📢 X Ads",
-      "url": "https://ads.x.com/"
+      "title": "𝕏 Home Feed",
+      "sub": "x.com/home",
+      "url": "https://x.com/home",
+      "color": "cyan"
     },
     {
-      "title": "👤 Profile",
-      "url": "https://x.com/i/profile"
+      "title": "👤 My X Profile",
+      "sub": "x.com/i/profile",
+      "url": "https://x.com/i/profile",
+      "color": "emerald"
     },
     {
-      "title": "🔎 Explore",
-      "url": "https://x.com/explore"
+      "title": "🔎 X Explore",
+      "sub": "Trending & Viral",
+      "url": "https://x.com/explore",
+      "color": "gold"
     },
     {
-      "title": "🔔 Notif",
-      "url": "https://x.com/notifications"
+      "title": "🔔 Notifications",
+      "sub": "Alerts & Mentions",
+      "url": "https://x.com/notifications",
+      "color": "pink"
     },
     {
-      "title": "💬 Messages",
-      "url": "https://x.com/messages"
+      "title": "💬 X Messages",
+      "sub": "Direct Inbox",
+      "url": "https://x.com/messages",
+      "color": "blue"
     },
     {
-      "title": "⚙️ Settings",
-      "url": "https://x.com/settings/account"
+      "title": "⚙️ X Settings",
+      "sub": "Account & Security",
+      "url": "https://x.com/settings/account",
+      "color": "cyan"
     },
     {
-      "title": "📝 Signup",
-      "url": "https://x.com/i/flow/signup"
+      "title": "📝 X Signup Flow",
+      "sub": "Create Fresh ID",
+      "url": "https://x.com/i/flow/signup",
+      "color": "emerald"
     },
     {
-      "title": "🔍 PixelScan",
-      "url": "https://pixelscan.net/"
+      "title": "🔍 PixelScan Test",
+      "sub": "Check Masking",
+      "url": "https://pixelscan.net/",
+      "color": "gold"
     },
     {
       "title": "🛡️ BrowserScan",
-      "url": "https://www.browserscan.net/"
-    },
-    {
-      "title": "🌐 Iphey",
-      "url": "https://iphey.com/"
-    },
-    {
-      "title": "📧 Mail.tm",
-      "url": "https://mail.tm/en/"
-    },
-    {
-      "title": "📬 TempMail",
-      "url": "https://temp-mail.org/en/"
-    },
-    {
-      "title": "✂️ is.gd",
-      "url": "https://is.gd/"
-    },
-    {
-      "title": "☁️ Catbox",
-      "url": "https://catbox.moe/"
+      "sub": "Bot & Leak Score",
+      "url": "https://www.browserscan.net/",
+      "color": "purple"
     }
   ]
 }

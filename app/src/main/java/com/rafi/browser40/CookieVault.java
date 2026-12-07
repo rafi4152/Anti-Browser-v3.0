@@ -7,10 +7,10 @@ import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,9 +48,7 @@ public class CookieVault {
                 hdr.append(e.getKey()).append("=").append(e.getValue());
                 if ("auth_token".equals(e.getKey())) tok = e.getValue();
             }
-            out.put("count", map.size());
-            out.put("authToken", tok);
-            out.put("header", hdr.toString());
+            out.put("count", map.size()); out.put("authToken", tok); out.put("header", hdr.toString());
         } catch (Exception ignored) {}
         return out;
     }
@@ -66,8 +64,7 @@ public class CookieVault {
             fos.write(live.toString().getBytes("UTF-8"));
             fos.close();
             if (!tok.isEmpty()) {
-                JSONObject upd = new JSONObject().put("auth_token", tok).put("cookies_header", live.optString("header"));
-                ProfileDatabase.updateProfileFields(c, pid, upd);
+                ProfileDatabase.updateProfileFields(c, pid, new JSONObject().put("auth_token", tok).put("cookies_header", live.optString("header")));
             }
         } catch (Exception ignored) {}
     }
@@ -99,9 +96,7 @@ public class CookieVault {
                 cm.flush();
                 if (onReady != null) new Handler(Looper.getMainLooper()).postDelayed(onReady, 110);
             }));
-        } catch (Exception e) {
-            if (onReady != null) onReady.run();
-        }
+        } catch (Exception e) { if (onReady != null) onReady.run(); }
     }
 
     public static void importToManager(String rawInput) {
